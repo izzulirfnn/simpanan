@@ -87,6 +87,7 @@ function ask({ title, note, before, fields, ok, go, after }) {
     const input = el('input', { id: 'd-' + f.id, type: f.type === 'rm' ? 'text' : f.type, value: f.value || '', name: f.id, autocomplete: f.auto || 'off', spellcheck: f.type === 'text', 'aria-describedby': 'e-' + f.id });
     input.defaultValue = input.value;
     if (f.type === 'rm') input.inputMode = 'decimal';
+    input.enterKeyHint = 'done';
     if (f.type === 'text') input.maxLength = f.max || 40;
     if (f.min) input.min = f.min; if (f.maxDate) input.max = f.maxDate;
     return el('div', { className: 'field' }, el('label', { for: 'd-' + f.id }, f.label), f.type === 'rm' ? el('div', { className: 'money' + (f.huge ? ' huge' : '') }, el('span', { 'aria-hidden': 'true' }, 'RM'), input) : input, hint, err);
@@ -148,7 +149,7 @@ function jar(part, i) {
   const h = 74 * Math.max(0, Math.min(1, part)), id = 'j' + ++jarNo;
   const s = svg('svg', { viewBox: '0 0 88 108', 'aria-hidden': 'true' });
   s.innerHTML = `<clipPath id="${id}"><path d="M22 22C12 28 8 36 8 46v40a14 14 0 0 0 14 14h44a14 14 0 0 0 14-14V46c0-10-4-18-14-24z"/></clipPath>
-    <g clip-path="url(#${id})"><rect width="88" height="108" fill="var(--surface)" opacity=".6"/><rect y="${100 - h}" width="88" height="${h + 8}" fill="${JAR[i % 4]}"/>${h ? `<path d="M0 ${100 - h}h88" stroke="var(--ink)" stroke-width="2"/>` : ''}</g>
+    <g clip-path="url(#${id})"><rect width="88" height="108" fill="var(--surface)" opacity=".6"/><g class="cair"><rect y="${100 - h}" width="88" height="108" fill="${JAR[i % 4]}"/>${h ? `<path d="M0 ${100 - h}h88" stroke="var(--ink)" stroke-width="2"/>` : ''}</g></g>
     <path d="M22 22C12 28 8 36 8 46v40a14 14 0 0 0 14 14h44a14 14 0 0 0 14-14V46c0-10-4-18-14-24z" fill="none" stroke="var(--ink)" stroke-width="3"/><rect x="18" y="8" width="52" height="14" rx="6" fill="var(--ink)"/>`;
   return s;
 }
@@ -283,9 +284,9 @@ function viewHome(t) {
   const goals = Object.keys(C.goals).sort((a, b) => C.goals[a].at - C.goals[b].at), g = goals.find(x => saved(x) < C.goals[x].c) || goals[0];
   const w = currentWeek(t), d = w && C.duels[w.d], r = d && duel(w, d, t);
   return el('div', { className: 'grid home' }, todayCard(t), warnCard(t), accountCard(t), syncErr && card('c12 row', p('bad', syncErr), btn('Cuba lagi', sync, 'text', { 'data-k': 'sync2' })), needBackup(lastBackup(), t) && !(syncOn() && auth) && backupCard(t),
-    card('lav c6', head(late.length ? `${late.length} bil lewat` : 'Bil seterusnya', link('Semua bil', 'bil')), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', 'Semua bil dalam plan dah dibayar.')),
+    card('c6', head(late.length ? `${late.length} bil lewat` : 'Bil seterusnya', link('Semua bil', 'bil')), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', 'Semua bil dalam plan dah dibayar.')),
     el('div', { className: 'grid c6', style: 'align-content:start' },
-      card('teal', head(g ? C.goals[g].n : 'Tabung pertama', g ? link('Semua tabung', 'tabung') : btn('Buat tabung', () => newGoal(), 'text', { 'data-k': 'tabung' })),
+      card('', head(g ? C.goals[g].n : 'Tabung pertama', g ? link('Semua tabung', 'tabung') : btn('Buat tabung', () => newGoal(), 'text', { 'data-k': 'tabung' })),
         g ? [track(saved(g) / C.goals[g].c, `${Math.floor(saved(g) / C.goals[g].c * 100)} peratus`), p('', `${rm(saved(g))} daripada ${rm(C.goals[g].c)}`)] : p('muted', 'Tanda duit untuk sesuatu yang kau tunggu, dan tengok balangnya penuh.')),
       card('', head(d ? DUELS[d].n : 'Cabaran minggu ini', link(d ? 'Lihat cabaran' : 'Pilih cabaran', 'cabaran')), d ? duelBar(r) : p('muted', 'Pilih satu cabaran kecil untuk minggu ini.'))),
     card('c12', el('h2', {}, 'Ke mana Simpanan dan Kunci pergi'), el('div', { className: 'legend' }, [['', 'Sebenar'], ['plan', 'Plan'], ['area', 'Jangkaan'], ['limit', 'Had RM400.00']].map(([k, n]) => el('span', {}, el('i', { className: 'key ' + k }), n))),
@@ -333,20 +334,21 @@ function viewBills(t) {
   const late = overdue(t), next = BILLS.filter(b => b.d >= t && b.d <= addDays(t, 14)), far = BILLS.filter(b => b.d > addDays(t, 14)), done = BILLS.filter(b => b.d < t && S.paid[b.id]).reverse();
   const due = l => sum(l.filter(b => !S.paid[b.id]));
   const group = (title, list, cls = '', none) => card(cls, head(title, el('b', { className: 'amt' }, due(list) ? rm(due(list)) : '')), list.length ? el('ul', { className: 'list' }, list.map(b => billRow(b, t))) : p('muted', none));
-  return el('div', { className: 'grid two' }, el('div', { className: 'grid' }, late.list.length > 0 && group('Bil lewat', late.list, 'coral'), group('14 hari akan datang', next, 'lav', 'Tiada bil dalam 14 hari ini.')),
+  return el('div', { className: 'grid two' }, el('div', { className: 'grid' }, late.list.length > 0 && group('Bil lewat', late.list, 'coral'), group('14 hari akan datang', next, 'lime', 'Tiada bil dalam 14 hari ini.')),
     el('div', { className: 'grid' }, far.length > 0 && group('Selepas itu', far), done.length > 0 && group('Dah selesai', done)));
 }
 
 function viewJars(t) {
   const ids = Object.keys(C.goals).sort((a, b) => C.goals[a].at - C.goals[b].at), free = freeKunci(t), all = Object.entries(C.wants).sort((a, b) => b[1].at - a[1].at), open = all.filter(([, x]) => !x.end), gone = all.filter(([, x]) => x.end);
   return el('div', { className: 'grid' },
-    card('teal split', photo('tabung', 'top', 1400, 800), el('div', {}, el('div', { className: 'row', style: 'flex-wrap:wrap' }, el('div', {}, el('h2', {}, 'Duit Kunci yang belum ditanda'), money(Math.max(0, free), 'total')), btn([icon('tambah'), 'Tabung baru'], () => newGoal(), 'btn', { 'data-k': 'tabung-baru' })),
-      free < 0 ? p('bad', `Tabung melebihi baki Kunci sebanyak ${rm(-free)}. Keluarkan sedikit dari tabung.`) : p('muted', `${rm(balances(t).kunci)} dalam Kunci, ${rm(reserved())} ditanda untuk tabung.`))),
+    card('lime split', photo('tabung', 'top', 1400, 800), el('div', {}, el('h2', {}, 'Duit Kunci yang belum ditanda'), money(Math.max(0, free), 'total'),
+      free < 0 ? p('bad', `Tabung melebihi baki Kunci sebanyak ${rm(-free)}. Keluarkan sedikit dari tabung.`) : p('muted', `${rm(balances(t).kunci)} dalam Kunci, ${rm(reserved())} ditanda untuk tabung.`),
+      btn([icon('tambah'), 'Tabung baru'], () => newGoal(), 'btn gap', { 'data-k': 'tabung-baru' }))),
     ids.length > 0 && el('div', { className: 'jars' }, ids.map((id, i) => {
       const g = C.goals[id], have = saved(id), x = goalPace(id, t);
-      return card(['lav', '', 'lime', 'coral'][i % 4] || 'jarcard', el('div', { className: 'jar' }, jarOn(have / g.c, i), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', `daripada ${rm(g.c)}`),
+      return card('', el('div', { className: 'jar' }, jarNow(id, have / g.c, i), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', `daripada ${rm(g.c)}`),
         p('', !x.left ? 'Dah cukup.' : x.late ? `Tarikh dah lepas. Kurang ${rm(x.left)}.` : x.week ? `${rm(x.week)} seminggu sampai ${dm(g.by)}` : `Kurang ${rm(x.left)}`))),
-        el('div', { className: 'wrap', style: 'margin-top:12px' }, x.left > 0 && btn('Masukkan', () => moveGoal(id), 'btn small', { 'data-k': 'masuk' + id, 'aria-label': 'Masukkan duit ke ' + g.n }), have > 0 && btn('Keluarkan', () => moveGoal(id, true), 'btn small ghost', { 'data-k': 'keluar' + id, 'aria-label': 'Keluarkan duit dari ' + g.n }), btn('Ubah', () => newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': 'Ubah ' + g.n }), btn('Buang', () => dropGoal(id), 'text', { 'aria-label': 'Buang ' + g.n })));
+        el('div', { className: 'wrap acts' }, x.left > 0 && btn('Masukkan', () => moveGoal(id), 'btn small', { 'data-k': 'masuk' + id, 'aria-label': 'Masukkan duit ke ' + g.n }), have > 0 && btn('Keluarkan', () => moveGoal(id, true), 'btn small ghost', { 'data-k': 'keluar' + id, 'aria-label': 'Keluarkan duit dari ' + g.n }), el('span', {}, btn('Ubah', () => newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': 'Ubah ' + g.n }), btn('Buang', () => dropGoal(id), 'text', { 'aria-label': 'Buang ' + g.n }))));
     })),
     card('', head('Fikir dulu sebelum beli', btn([icon('tambah'), 'Tambah'], newWant, 'btn small', { 'data-k': 'nak' })), p('muted', 'Letak barang di sini, tunggu beberapa hari, kemudian putuskan.'),
       notSpent() > 0 && p('', el('b', {}, rm(notSpent())), ' tak jadi dibelanja setakat ini.'),
@@ -358,15 +360,23 @@ function viewJars(t) {
       })),
       gone.length > 0 && el('details', { className: 'fold' }, el('summary', {}, 'Yang dah diputuskan'), el('ul', { className: 'list' }, gone.map(([id, x]) => el('li', {}, el('span', { className: 'grow' }, el('span', {}, x.n), el('span', { className: 'muted' }, x.end === 'batal' ? 'Tak jadi beli' : 'Dah beli')), el('span', { className: 'amt' }, rm(x.c)), btn(icon('buang'), () => commit(() => { delete C.wants[id]; }, 'Dibuang dari senarai.'), 'icon', { 'aria-label': 'Buang ' + x.n })))))));
 }
-const jarOn = (part, i) => jar(part, i % 4 === 0 ? 0 : i % 4 === 2 ? 1 : i % 4 === 3 ? 3 : 2);
+// Paras balang naik atau turun dari paras lama bila duit dimasukkan atau dikeluarkan.
+const jarWas = {};
+function jarNow(id, part, i) {
+  part = Math.max(0, Math.min(1, part));
+  const s = jar(part, i), was = jarWas[id]; jarWas[id] = part;
+  if (was != null && was !== part && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    s.querySelector('.cair').animate([{ transform: `translateY(${(part - was) * 74}px)` }, { transform: 'none' }], { duration: 600, delay: 120, fill: 'backwards', easing: 'cubic-bezier(.23, 1, .32, 1)' });
+  return s;
+}
 
 function viewDuels(t) {
   const w = currentWeek(t), d = w && t >= PLAN.first && C.duels[w.d], r = d && duel(w, d, t), all = badges(t), old = PLAN.weeks.filter(x => x.s < t && C.duels[x.d]).reverse(), ws = weekStreak(t), ls = logStreak(t);
   return el('div', { className: 'grid two' }, el('div', { className: 'grid' },
-    w && t >= PLAN.first ? card('lav', photo('cabaran', 'top', 1400, 560), el('h2', {}, d ? DUELS[d].n : 'Pilih cabaran minggu ini'), p('muted', d ? DUELS[d].how : `Untuk ${weekName(w)}. Satu sahaja.`),
+    w && t >= PLAN.first ? card('lime', photo('cabaran', 'top', 1400, 560), el('h2', {}, d ? DUELS[d].n : 'Pilih cabaran minggu ini'), p('muted', d ? DUELS[d].how : `Untuk ${weekName(w)}. Satu sahaja.`),
       d ? [track(r.now / r.goal, ''), p('', { menang: 'Menang! ', kalah: 'Tak dapat minggu ini. Cuba lagi hari Ahad. ', jalan: '' }[r.state], r.money ? `${rm(r.now)} daripada ${rm(r.goal)}` : `${r.now} daripada ${r.goal}`), btn('Tukar cabaran', () => commit(() => { delete C.duels[w.d]; }, 'Cabaran dibuang.'), 'text', { 'data-k': 'tukar' })]
-        : el('div', { className: 'duels' }, Object.entries(DUELS).map(([k, x]) => btn([el('b', {}, x.n), p('muted', x.how)], () => commit(() => { C.duels[w.d] = k; }, 'Cabaran bermula.'), '', { 'data-k': 'duel' + k })))) : card('lav', el('h2', {}, 'Tiada cabaran sekarang'), p('muted', t > END ? 'Plan dah tamat.' : `Cabaran pertama bermula ${dm(PLAN.first)}.`)),
-    el('div', { className: 'stats' }, card('lime', el('p', { className: 'num' }, String(ws)), p('', 'minggu berturut bawah bajet')), card('teal', el('p', { className: 'num' }, String(ls)), p('', 'hari berturut mencatat'))),
+        : el('div', { className: 'duels' }, Object.entries(DUELS).map(([k, x]) => btn([el('b', {}, x.n), p('muted', x.how)], () => commit(() => { C.duels[w.d] = k; }, 'Cabaran bermula.'), '', { 'data-k': 'duel' + k })))) : card('lime', el('h2', {}, 'Tiada cabaran sekarang'), p('muted', t > END ? 'Plan dah tamat.' : `Cabaran pertama bermula ${dm(PLAN.first)}.`)),
+    card('stats', el('div', {}, el('p', { className: 'num' }, String(ws)), p('muted', 'minggu berturut bawah bajet')), el('div', {}, el('p', { className: 'num' }, String(ls)), p('muted', 'hari berturut mencatat'))),
     old.length > 0 && card('', el('h2', {}, 'Cabaran lepas'), el('ul', { className: 'list' }, old.map(x => el('li', {}, el('span', { className: 'grow' }, el('span', {}, DUELS[C.duels[x.d]].n), el('span', { className: 'muted' }, weekName(x))), el('b', {}, duel(x, C.duels[x.d], t).state === 'menang' ? 'Menang' : 'Tak dapat')))))),
     card('', head('Pelekat', el('span', { className: 'muted' }, `${all.filter(b => b.done).length} daripada ${all.length}`)), el('ul', { className: 'stickers' }, all.map(b => el('li', { className: b.done ? '' : 'locked' }, sticker(b.id), el('h3', {}, b.n), p('muted', b.done ? 'Dah dapat' : b.how))))));
 }
@@ -445,7 +455,7 @@ function render() {
   const t = today(), k = page(), was = document.activeElement, key = was?.dataset?.k, inside = $('main').contains(was), dels = () => [...$('main').querySelectorAll('[aria-label^=Padam], [aria-label^=Buang]')], at = dels().indexOf(was);
   if (PLAN.none) {
     $('nav').hidden = true;
-    return $('main').replaceChildren(card('lime login', el('h1', {}, 'Plan simpanan'), p('', syncOn() ? auth ? syncSay() : 'Log masuk untuk buka plan kau.' : 'Tiada plan di peranti ini.'), syncOn() && !auth && btn('Log masuk', () => login())));
+    return $('main').replaceChildren(card('lime login', photo('tabung', 'top', 1400, 800), el('h1', {}, 'Plan simpanan'), p('', syncOn() ? auth ? syncSay() : 'Log masuk untuk buka plan kau.' : 'Tiada plan di peranti ini.'), syncOn() && !auth && btn('Log masuk', () => login())));
   }
   $('nav').replaceChildren(el('div', { className: 'brand' }, jar(.6, 0), 'Plan simpanan'), ...Object.entries(PAGES).filter(([x]) => x !== 'data').map(([x, [n]]) => link([icon(x), n], x, '', { 'aria-current': x === k ? 'page' : null, 'data-k': 'nav-' + x })));
   $('top').replaceChildren(el('div', {}, el('h1', { id: 'title', tabIndex: -1 }, k === 'utama' ? 'Plan simpanan' : PAGES[k][0]), el('p', {}, `${dayName(t)}, ${dm(t)} ${t.slice(0, 4)}`)),
