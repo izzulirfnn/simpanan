@@ -42,7 +42,7 @@ const iconBtn = (id, label, onclick, cls = '', more = {}) => btn(icon(id), oncli
 const photo = (name, cls, width, height) => el('img', { src: `gambar/${name}.jpg`, alt: '', className: 'photo ' + cls, width, height, decoding: 'sync', onerror: e => e.target.remove() });
 // Bahagian yang dilipat. k: supaya ia kekal terbuka selepas halaman dilukis semula.
 const fold = (k, title, ...kids) => el('details', { className: 'fold', 'data-f': k }, el('summary', { 'data-k': 'f-' + k }, el('span', {}, title)), ...kids);
-const weekName = w => `${dm(w.d)} hingga ${dm(w.s)}`;
+const weekName = w => L(`${dm(w.d)} hingga ${dm(w.s)}`, `${dm(w.d)} to ${dm(w.s)}`);
 
 let toastTimer;
 function toast(msg, label, fn) {
@@ -63,10 +63,10 @@ function save() {
 }
 // Satu perubahan: boleh dibatalkan, dan mungkin membuka pelekat baru.
 function commit(fn, msg, undo = true) {
-  const s = JSON.stringify(S), c = JSON.stringify(C), had = badges(today()).filter(b => b.done).map(b => b.id);
+  const s = JSON.stringify(S), c = JSON.stringify(C), had = pelekat(today()).filter(b => b.done).map(b => b.id);
   fn(); save();
-  if (msg) undo ? toast(msg, 'Batal', () => { S = JSON.parse(s); C = JSON.parse(c); save(); }) : toast(msg);
-  const won = badges(today()).find(b => b.done && !had.includes(b.id));
+  if (msg) undo ? toast(msg, L('Batal', 'Undo'), () => { S = JSON.parse(s); C = JSON.parse(c); save(); }) : toast(msg);
+  const won = pelekat(today()).find(b => b.done && !had.includes(b.id));
   if (won) celebrate(won);
 }
 
@@ -83,7 +83,7 @@ const shut = () => $('dlg').close();
 $('dlg').addEventListener('close', () => { focusKey(back); if (!$('dlg').open) dropLink(); });
 // Tekan di luar menutup dialog, kecuali kalau ada sesuatu yang dah ditaip.
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg') && ![...$('dlg').querySelectorAll('input:not([type=radio])')].some(i => i.value !== i.defaultValue)) shut(); });
-const dialogHead = t => el('div', { className: 'row dlg-bar' }, el('h2', { id: 'dlg-title' }, t), btn(icon('tutup'), shut, 'icon', { 'aria-label': 'Tutup' }));
+const dialogHead = t => el('div', { className: 'row dlg-bar' }, el('h2', { id: 'dlg-title' }, t), btn(icon('tutup'), shut, 'icon', { 'aria-label': L('Tutup', 'Close') }));
 // fields: {id,label,type:'rm'|'text'|'date'|'chips',value,options,hint,huge,...}. go(nilai) pulangkan {id: ralat} atau tiada.
 function ask({ title, note, before, fields, ok, go, after }) {
   const get = f => f.type === 'chips' ? form.querySelector(`[name=${f.id}]:checked`)?.value : $('d-' + f.id).value.trim();
@@ -106,12 +106,12 @@ function ask({ title, note, before, fields, ok, go, after }) {
     const v = {}, errs = {};
     for (const f of fields) {
       const raw = get(f);
-      if (f.type === 'rm') { if (!raw) { v[f.id] = null; if (!f.optional) errs[f.id] = 'Isi jumlah.'; } else { const r = readRM(raw); r.err ? errs[f.id] = r.err : !r.c && !f.zero ? errs[f.id] = 'Jumlah mesti lebih daripada RM0.00.' : v[f.id] = r.c; } }
-      else { v[f.id] = raw || ''; if (!raw && !f.optional) errs[f.id] = f.type === 'date' ? 'Pilih tarikh.' : 'Isi bahagian ini.';
-        if (f.type === 'date' && raw && (!isDate(raw) || (f.min && raw < f.min) || (f.maxDate && raw > f.maxDate))) errs[f.id] = f.maxDate ? `Pilih tarikh antara ${dm(f.min)} dan ${dm(f.maxDate)}.` : `Pilih tarikh selepas ${dm(addDays(f.min, -1))}.`; }
+      if (f.type === 'rm') { if (!raw) { v[f.id] = null; if (!f.optional) errs[f.id] = L('Isi jumlah.', 'Enter an amount.'); } else { const r = readRM(raw); r.err ? errs[f.id] = mesej(r.err) : !r.c && !f.zero ? errs[f.id] = L('Jumlah mesti lebih daripada RM0.00.', 'The amount must be more than RM0.00.') : v[f.id] = r.c; } }
+      else { v[f.id] = raw || ''; if (!raw && !f.optional) errs[f.id] = f.type === 'date' ? L('Pilih tarikh.', 'Pick a date.') : L('Isi bahagian ini.', 'Fill this in.');
+        if (f.type === 'date' && raw && (!isDate(raw) || (f.min && raw < f.min) || (f.maxDate && raw > f.maxDate))) errs[f.id] = f.maxDate ? L(`Pilih tarikh antara ${dm(f.min)} dan ${dm(f.maxDate)}.`, `Pick a date between ${dm(f.min)} and ${dm(f.maxDate)}.`) : L(`Pilih tarikh selepas ${dm(addDays(f.min, -1))}.`, `Pick a date after ${dm(addDays(f.min, -1))}.`); }
     }
     if (!Object.keys(errs).length) {
-      const wait = setTimeout(() => { send.ariaBusy = 'true'; send.textContent = 'Sekejap…'; }, 0);
+      const wait = setTimeout(() => { send.ariaBusy = 'true'; send.textContent = L('Sekejap…', 'One moment…'); }, 0);
       send.ariaBusy = 'true';
       try { Object.assign(errs, await go(v) || {}); }
       finally { clearTimeout(wait); send.ariaBusy = 'false'; send.textContent = ok; }
@@ -131,7 +131,7 @@ function ask({ title, note, before, fields, ok, go, after }) {
 function celebrate(b) {
   const now = $('dlg').open;
   if (now) shut();
-  open(el('div', { className: 'pop won' }, sticker(b.id), el('h2', { id: 'dlg-title' }, 'Pelekat baru: ' + b.n), p('muted', b.how), btn('Tutup', shut)));
+  open(el('div', { className: 'pop won' }, sticker(b.id), el('h2', { id: 'dlg-title' }, L('Pelekat baru: ', 'New sticker: ') + b.n), p('muted', b.how), btn(L('Tutup', 'Close'), shut)));
 }
 
 /* ---------- Pelekat dan balang ---------- */
@@ -162,33 +162,33 @@ function jar(part) {
 }
 
 /* ---------- Borang ---------- */
-const dayText = (d, t) => d === t ? 'Hari ini' : d === addDays(t, -1) ? 'Semalam' : `${dayName(d)}, ${dm(d)}`;
+const dayText = (d, t) => d === t ? L('Hari ini', 'Today') : d === addDays(t, -1) ? L('Semalam', 'Yesterday') : `${dayName(d)}, ${dm(d)}`;
 const lastDay = t => t > END ? END : t;
 function logSpend(d, from) {
   const t = today(), max = lastDay(t);
-  if (t < PLAN.first) return toast(`Plan bermula ${dm(PLAN.first)}.`);
+  if (t < PLAN.first) return toast(L(`Plan bermula ${dm(PLAN.first)}.`, `The plan starts on ${dm(PLAN.first)}.`));
   const often = usual();
-  const store = v => { shut(); commit(() => { just = 'sp' + addSpend(v); }, `${rm(v.c)} dicatat.`); };
-  ask({ title: 'Catat belanja', ok: 'Simpan', fields: [
-    { id: 'c', label: 'Jumlah', type: 'rm', huge: true, value: from && (from.c / 100).toFixed(2) },
-    { id: 'k', label: 'Untuk apa', type: 'chips', value: from ? guessCat(from.n, from.text) : 'makan', options: Object.entries(CATS).map(([k, n]) => [k, n]) },
-    { id: 'n', label: 'Nota (boleh kosong)', type: 'text', max: 60, optional: true, value: from?.n },
-    { id: 'd', label: 'Tarikh', type: 'date', value: d || max, min: PLAN.first, maxDate: max },
-  ], before: from ? noticeInfo(from, t) : often.length ? el('div', {}, p('muted', 'Ulang dengan satu tekan'), el('div', { className: 'strip' }, often.map(x =>
-    btn(`${x.n || CATS[x.k]} ${rm(x.c)}`, () => store({ ...x, d: d || max }), 'chip')))) : null,
+  const store = v => { shut(); commit(() => { just = 'sp' + addSpend(v); }, L(`${rm(v.c)} dicatat.`, `${rm(v.c)} logged.`)); };
+  ask({ title: L('Catat belanja', 'Log spending'), ok: L('Simpan', 'Save'), fields: [
+    { id: 'c', label: L('Jumlah', 'Amount'), type: 'rm', huge: true, value: from && (from.c / 100).toFixed(2) },
+    { id: 'k', label: L('Untuk apa', 'What for'), type: 'chips', value: from ? guessCat(from.n, from.text) : 'makan', options: Object.entries(CATS).map(([k, n]) => [k, n]) },
+    { id: 'n', label: L('Nota (boleh kosong)', 'Note (optional)'), type: 'text', max: 60, optional: true, value: from?.n },
+    { id: 'd', label: L('Tarikh', 'Date'), type: 'date', value: d || max, min: PLAN.first, maxDate: max },
+  ], before: from ? noticeInfo(from, t) : often.length ? el('div', {}, p('muted', L('Ulang dengan satu tekan', 'Repeat with one tap')), el('div', { className: 'strip' }, often.map(x =>
+    btn(`${nota(x) || CATS[x.k]} ${rm(x.c)}`, () => store({ ...x, d: d || max }), 'chip')))) : null,
   go: v => store(v) });
   if (from) $('d-c').defaultValue = '';   // borang terisi dikira dah ditaip, jadi tekan di luar tak membuangnya
 }
 // Apa yang dibaca, dan amaran kalau jumlah itu mungkin dikira dua kali.
 function noticeInfo(x, t) {
   const bill = BILLS.find(b => b.c === x.c && !S.paid[b.id] && Math.abs(diff(t, b.d)) <= 14), twin = daySpends(t).find(y => y.c === x.c);
-  const warn = [x.inn && 'Ini nampak macam duit masuk, bukan belanja.', bill && `Sama jumlah dengan bil ${bill.n} (${dm(bill.d)}). Kalau ini bayaran bil, tanda di halaman Bil sahaja.`, twin && `Hari ini dah ada catatan ${rm(x.c)}${twin.n ? ` untuk ${twin.n}` : ''}.`].filter(Boolean);
-  return el('div', {}, p('muted petik', `Dari notifikasi: ${x.text.length > 160 ? x.text.slice(0, 160) + '…' : x.text}`), warn.map(w => p('bad', w)));
+  const warn = [x.inn && L('Ini nampak macam duit masuk, bukan belanja.', 'This looks like money coming in, not spending.'), bill && L(`Sama jumlah dengan bil ${bill.n} (${dm(bill.d)}). Kalau ini bayaran bil, tanda di halaman Bil sahaja.`, `Same amount as the bill ${bill.n} (${dm(bill.d)}). If this is that bill, just tick it on the Bills page.`), twin && L(`Hari ini dah ada catatan ${rm(x.c)}${twin.n ? ` untuk ${twin.n}` : ''}.`, `There is already a ${rm(x.c)} entry today${twin.n ? ` for ${twin.n}` : ''}.`)].filter(Boolean);
+  return el('div', {}, p('muted petik', L(`Dari notifikasi: ${x.text.length > 160 ? x.text.slice(0, 160) + '…' : x.text}`, `From the notification: ${x.text.length > 160 ? x.text.slice(0, 160) + '…' : x.text}`)), warn.map(w => p('bad', w)));
 }
 function useNotice(raw) {
   const x = readNotice(raw), t = today();
-  if (x.no) return toast(x.no, x.text && 'Isi sendiri', () => logSpend());
-  if (t < PLAN.first) return toast(`Plan bermula ${dm(PLAN.first)}.`);
+  if (x.no) return toast(x.no, x.text && L('Isi sendiri', 'Fill in myself'), () => logSpend());
+  if (t < PLAN.first) return toast(L(`Plan bermula ${dm(PLAN.first)}.`, `The plan starts on ${dm(PLAN.first)}.`));
   logSpend(undefined, x);
 }
 // Pautan #catat?t=... : bahagian selepas # tak dihantar ke server. Borang dibuka sahaja, simpan tetap perlu ditekan.
@@ -199,88 +199,88 @@ function fromLink() {
   if (!$('dlg').open) dropLink();
 }
 const dropLink = () => { if (!PLAN.none && location.hash.startsWith(NOTICE)) history.replaceState(null, '', '#utama'); };
-const pasteNotice = () => ask({ title: 'Cuba teks notifikasi', ok: 'Baca', note: 'Salin teks notifikasi bank dan tampal di sini. Belum ada apa-apa disimpan.', fields: [{ id: 't', label: 'Teks notifikasi', type: 'text', max: 500 }],
+const pasteNotice = () => ask({ title: L('Cuba teks notifikasi', 'Try a notification text'), ok: L('Baca', 'Read it'), note: L('Salin teks notifikasi bank dan tampal di sini. Belum ada apa-apa disimpan.', 'Copy the bank notification text and paste it here. Nothing is saved yet.'), fields: [{ id: 't', label: L('Teks notifikasi', 'Notification text'), type: 'text', max: 500 }],
   go: v => { const x = readNotice(v.t); if (x.no) return { t: x.no }; shut(); useNotice(v.t); } });
 async function copyLink() {
   const url = location.origin + location.pathname.replace(/index\.html$/, '') + NOTICE + '{not_title} {notification}';
-  try { await navigator.clipboard.writeText(url); toast('Pautan disalin.'); } catch { ask({ title: 'Salin pautan ini', ok: 'Tutup', fields: [{ id: 'u', label: 'Pautan', type: 'text', max: 200, value: url }], go: () => shut() }); }
+  try { await navigator.clipboard.writeText(url); toast(L('Pautan disalin.', 'Link copied.')); } catch { ask({ title: L('Salin pautan ini', 'Copy this link'), ok: L('Tutup', 'Close'), fields: [{ id: 'u', label: L('Pautan', 'Link'), type: 'text', max: 200, value: url }], go: () => shut() }); }
 }
-const noticeCard = () => card('', el('h2', {}, 'Notifikasi bank'), p('muted', 'Di Android, app MacroDroid boleh hantar teks notifikasi bank ke borang Catat belanja. Kau semak dan tekan Simpan.'),
-  el('div', { className: 'wrap', style: 'margin-top:12px' }, btn('Cuba teks', pasteNotice, 'btn small', { 'data-k': 'cuba-notis' }), btn('Salin pautan', copyLink, 'btn small ghost', { 'data-k': 'salin-pautan' })),
-  fold('notis', 'Cara pasang', el('ol', { className: 'cara' }, ['Pasang MacroDroid dari Play Store dan buat satu macro baru.', 'Trigger: Notification, kemudian Notification Received. Pilih app bank kau sahaja. Pada teks pilih Contains dan tulis RM.', 'Action: Open Website. Tampal pautan yang disalin dari sini. Jangan tanda HTTP GET.', 'Beri dua kebenaran bila diminta: Notification Access dan Display over other apps.', 'Simpan macro, kemudian cuba dengan satu bayaran kecil.'].map(x => el('li', {}, x)))));
+const noticeCard = () => card('', el('h2', {}, L('Notifikasi bank', 'Bank notifications')), p('muted', L('Di Android, app MacroDroid boleh hantar teks notifikasi bank ke borang Catat belanja. Kau semak dan tekan Simpan.', 'On Android, the MacroDroid app can send bank notification text to the Log spending form. You check it and press Save.')),
+  el('div', { className: 'wrap', style: 'margin-top:12px' }, btn(L('Cuba teks', 'Try a text'), pasteNotice, 'btn small', { 'data-k': 'cuba-notis' }), btn(L('Salin pautan', 'Copy link'), copyLink, 'btn small ghost', { 'data-k': 'salin-pautan' })),
+  fold('notis', L('Cara pasang', 'How to set it up'), el('ol', { className: 'cara' }, [L('Pasang MacroDroid dari Play Store dan buat satu macro baru.', 'Install MacroDroid from the Play Store and create a new macro.'), L('Trigger: Notification, kemudian Notification Received. Pilih app bank kau sahaja. Pada teks pilih Contains dan tulis RM.', 'Trigger: Notification, then Notification Received. Pick only your bank app. For the text choose Contains and type RM.'), L('Action: Open Website. Tampal pautan yang disalin dari sini. Jangan tanda HTTP GET.', 'Action: Open Website. Paste the link you copied here. Do not tick HTTP GET.'), L('Beri dua kebenaran bila diminta: Notification Access dan Display over other apps.', 'Allow two permissions when asked: Notification Access and Display over other apps.'), L('Simpan macro, kemudian cuba dengan satu bayaran kecil.', 'Save the macro, then try it with one small payment.')].map(x => el('li', {}, x)))));
 function setTotal(w) {
-  ask({ title: 'Jumlah belanja minggu', note: weekName(w), ok: 'Simpan', fields: [{ id: 'c', label: 'Jumlah semua belanja', type: 'rm', huge: true, zero: true, value: logged(w) ? (S.weeks[w.d] / 100).toFixed(2) : '', hint: 'Untuk minggu yang tak dicatat satu-satu. Tulis 0 kalau tiada.' }],
-    go: v => { shut(); commit(() => { S.weeks[w.d] = v.c; }, 'Jumlah minggu disimpan.'); } });
+  ask({ title: L('Jumlah belanja minggu', 'Total for the week'), note: weekName(w), ok: L('Simpan', 'Save'), fields: [{ id: 'c', label: L('Jumlah semua belanja', 'Total spending'), type: 'rm', huge: true, zero: true, value: logged(w) ? (S.weeks[w.d] / 100).toFixed(2) : '', hint: L('Untuk minggu yang tak dicatat satu-satu. Tulis 0 kalau tiada.', 'For a week you did not log one by one. Write 0 if you spent nothing.') }],
+    go: v => { shut(); commit(() => { S.weeks[w.d] = v.c; }, L('Jumlah minggu disimpan.', 'Week total saved.')); } });
 }
 function newGoal(id) {
   const t = today(), g = C.goals[id];
-  ask({ title: g ? 'Ubah tabung' : 'Tabung baru', ok: 'Simpan', note: g ? null : 'Tabung menanda sebahagian duit Kunci untuk satu tujuan. Baki akaun tak berubah.', fields: [
-    { id: 'n', label: 'Simpan untuk apa', type: 'text', value: g?.n }, { id: 'c', label: 'Sasaran', type: 'rm', value: g && (g.c / 100).toFixed(2) },
-    { id: 'by', label: 'Nak cukup sebelum (boleh kosong)', type: 'date', optional: true, value: g?.by, min: g?.by && g.by < t ? g.by : addDays(t, 1) }],
-    go: v => { shut(); commit(() => { C.goals[id || uid()] = { n: v.n, c: v.c, by: v.by, at: g?.at || Date.now() }; }, 'Tabung disimpan.'); } });
+  ask({ title: g ? L('Ubah tabung', 'Edit jar') : L('Tabung baru', 'New jar'), ok: L('Simpan', 'Save'), note: g ? null : L('Tabung menanda sebahagian duit Kunci untuk satu tujuan. Baki akaun tak berubah.', 'A jar sets aside part of your Locked money for one goal. The account balance does not change.'), fields: [
+    { id: 'n', label: L('Simpan untuk apa', 'What are you saving for'), type: 'text', value: g?.n }, { id: 'c', label: L('Sasaran', 'Target'), type: 'rm', value: g && (g.c / 100).toFixed(2) },
+    { id: 'by', label: L('Nak cukup sebelum (boleh kosong)', 'Reach it before (optional)'), type: 'date', optional: true, value: g?.by, min: g?.by && g.by < t ? g.by : addDays(t, 1) }],
+    go: v => { shut(); commit(() => { C.goals[id || uid()] = { n: v.n, c: v.c, by: v.by, at: g?.at || Date.now() }; }, L('Tabung disimpan.', 'Jar saved.')); } });
 }
 function moveGoal(id, out) {
   const t = today(), g = C.goals[id], free = freeKunci(t), have = saved(id), pace = goalPace(id, t);
-  ask({ title: `${out ? 'Keluarkan dari' : 'Masukkan ke'} ${g.n}`, ok: out ? 'Keluarkan' : 'Masukkan',
-    note: out ? `Dalam tabung ini ada ${rm(have)}.` : `Duit Kunci yang belum ditanda: ${rm(Math.max(0, free))}.`,
-    fields: [{ id: 'c', label: 'Jumlah', type: 'rm', huge: true, hint: !out && pace.week ? `Ikut sasaran: ${rm(pace.week)} seminggu.` : null }],
+  ask({ title: L(`${out ? 'Keluarkan dari' : 'Masukkan ke'} ${g.n}`, `${out ? 'Take out of' : 'Add to'} ${g.n}`), ok: out ? L('Keluarkan', 'Take out') : L('Masukkan', 'Add money'),
+    note: out ? L(`Dalam tabung ini ada ${rm(have)}.`, `This jar has ${rm(have)}.`) : L(`Duit Kunci yang belum ditanda: ${rm(Math.max(0, free))}.`, `Locked money not set aside yet: ${rm(Math.max(0, free))}.`),
+    fields: [{ id: 'c', label: L('Jumlah', 'Amount'), type: 'rm', huge: true, hint: !out && pace.week ? L(`Ikut sasaran: ${rm(pace.week)} seminggu.`, `To stay on target: ${rm(pace.week)} a week.`) : null }],
     go: v => {
-      if (out && v.c > have) return { c: `Paling banyak ${rm(have)}.` };
-      if (!out && v.c > free) return { c: `Duit Kunci yang belum ditanda tinggal ${rm(Math.max(0, free))}.` };
-      shut(); commit(() => { C.adds[uid()] = { g: id, c: out ? -v.c : v.c, d: t, at: Date.now() }; }, out ? `${rm(v.c)} dikeluarkan.` : `${rm(v.c)} masuk ${g.n}.`);
+      if (out && v.c > have) return { c: L(`Paling banyak ${rm(have)}.`, `The most is ${rm(have)}.`) };
+      if (!out && v.c > free) return { c: L(`Duit Kunci yang belum ditanda tinggal ${rm(Math.max(0, free))}.`, `Only ${rm(Math.max(0, free))} of Locked money is not set aside.`) };
+      shut(); commit(() => { C.adds[uid()] = { g: id, c: out ? -v.c : v.c, d: t, at: Date.now() }; }, out ? L(`${rm(v.c)} dikeluarkan.`, `${rm(v.c)} taken out.`) : L(`${rm(v.c)} masuk ${g.n}.`, `${rm(v.c)} added to ${g.n}.`));
     } });
 }
 function dropGoal(id) {
-  commit(() => { for (const a in C.adds) if (C.adds[a].g === id) delete C.adds[a]; delete C.goals[id]; }, 'Tabung dibuang. Duitnya kekal dalam Kunci.');
+  commit(() => { for (const a in C.adds) if (C.adds[a].g === id) delete C.adds[a]; delete C.goals[id]; }, L('Tabung dibuang. Duitnya kekal dalam Kunci.', 'Jar removed. The money stays in Locked.'));
 }
 function newWant() {
   const t = today();
-  ask({ title: 'Nak beli apa', ok: 'Mula tunggu', fields: [{ id: 'n', label: 'Barang', type: 'text' }, { id: 'c', label: 'Harga', type: 'rm' },
-    { id: 'w', label: 'Fikir berapa lama', type: 'chips', value: '7', options: [['1', '1 hari'], ['3', '3 hari'], ['7', '7 hari'], ['30', '30 hari']] }],
-    go: v => { shut(); commit(() => { C.wants[uid()] = { n: v.n, c: v.c, d: t, until: addDays(t, +v.w), at: Date.now() }; }, `Fikir dulu sampai ${dm(addDays(t, +v.w))}.`); } });
+  ask({ title: L('Nak beli apa', 'What do you want to buy'), ok: L('Mula tunggu', 'Start waiting'), fields: [{ id: 'n', label: L('Barang', 'Item'), type: 'text' }, { id: 'c', label: L('Harga', 'Price'), type: 'rm' },
+    { id: 'w', label: L('Fikir berapa lama', 'Think it over for'), type: 'chips', value: '7', options: [['1', L('1 hari', '1 day')], ['3', L('3 hari', '3 days')], ['7', L('7 hari', '7 days')], ['30', L('30 hari', '30 days')]] }],
+    go: v => { shut(); commit(() => { C.wants[uid()] = { n: v.n, c: v.c, d: t, until: addDays(t, +v.w), at: Date.now() }; }, L(`Fikir dulu sampai ${dm(addDays(t, +v.w))}.`, `Think it over until ${dm(addDays(t, +v.w))}.`)); } });
 }
 function endWant(id, end) {
   const x = C.wants[id], t = today();
-  commit(() => { C.wants[id] = { ...x, end, on: t }; }, end === 'batal' ? `${rm(x.c)} tak jadi dibelanja.` : null);
-  if (end === 'beli') toast(`${x.n} ditanda dah beli.`, currentWeek(t) && 'Catat belanja', currentWeek(t) && (() => commit(() => addSpend({ d: t, c: x.c, k: 'lain', n: x.n }), `${rm(x.c)} dicatat.`)));
+  commit(() => { C.wants[id] = { ...x, end, on: t }; }, end === 'batal' ? L(`${rm(x.c)} tak jadi dibelanja.`, `${rm(x.c)} not spent.`) : null);
+  if (end === 'beli') toast(L(`${x.n} ditanda dah beli.`, `${x.n} marked as bought.`), currentWeek(t) && L('Catat belanja', 'Log spending'), currentWeek(t) && (() => commit(() => addSpend({ d: t, c: x.c, k: 'lain', n: x.n }), L(`${rm(x.c)} dicatat.`, `${rm(x.c)} logged.`))));
 }
 function setBalance() {
   const t = today();
-  if (t < PLAN.first) return toast(`Plan bermula ${dm(PLAN.first)}.`);
-  ask({ title: 'Isi baki sebenar', note: 'Buka app bank dan salin baki. Isi selepas semua bil dan pindahan hari itu selesai.', ok: 'Simpan', fields: [
-    { id: 'simpanan', label: 'Baki Simpanan', type: 'rm', optional: true, zero: true }, { id: 'kunci', label: 'Baki Kunci', type: 'rm', optional: true, zero: true },
-    { id: 'd', label: 'Tarikh semak', type: 'date', value: t, min: PLAN.first, maxDate: t }],
+  if (t < PLAN.first) return toast(L(`Plan bermula ${dm(PLAN.first)}.`, `The plan starts on ${dm(PLAN.first)}.`));
+  ask({ title: L('Isi baki sebenar', 'Enter real balances'), note: L('Buka app bank dan salin baki. Isi selepas semua bil dan pindahan hari itu selesai.', "Open your bank app and copy the balances. Do it after that day's bills and transfers are done."), ok: L('Simpan', 'Save'), fields: [
+    { id: 'simpanan', label: L('Baki Simpanan', 'Savings balance'), type: 'rm', optional: true, zero: true }, { id: 'kunci', label: L('Baki Kunci', 'Locked balance'), type: 'rm', optional: true, zero: true },
+    { id: 'd', label: L('Tarikh semak', 'Date checked'), type: 'date', value: t, min: PLAN.first, maxDate: t }],
     go: v => {
-      if (v.simpanan == null && v.kunci == null) return { simpanan: 'Isi sekurang-kurangnya satu baki.' };
+      if (v.simpanan == null && v.kunci == null) return { simpanan: L('Isi sekurang-kurangnya satu baki.', 'Enter at least one balance.') };
       const r = { date: v.d, at: Date.now() };
       if (v.simpanan != null) r.simpanan = v.simpanan; if (v.kunci != null) r.kunci = v.kunci;
-      shut(); commit(() => S.recs.push(r), 'Baki disimpan.');
+      shut(); commit(() => S.recs.push(r), L('Baki disimpan.', 'Balance saved.'));
     } });
 }
 
 /* ---------- Bil ---------- */
 function tick(b, on) {
   const t = today();
-  if (!on) return commit(() => { delete S.paid[b.id]; }, `${b.n} ditanda belum bayar.`);
-  const a = balanceToAsk(b, t), pay = inc => commit(() => { payBill(b, today(), inc); just = 'bil' + b.id; }, inc ? 'Baki Simpanan tak ditolak.' : `Simpanan ditolak ${rm(b.c)}.`);
+  if (!on) return commit(() => { delete S.paid[b.id]; }, L(`${b.n} ditanda belum bayar.`, `${b.n} marked as not paid.`));
+  const a = balanceToAsk(b, t), pay = inc => commit(() => { payBill(b, today(), inc); just = 'bil' + b.id; }, inc ? L('Baki Simpanan tak ditolak.', 'Savings balance not reduced.') : L(`Simpanan ditolak ${rm(b.c)}.`, `${rm(b.c)} taken from Savings.`));
   const same = anchor('simpanan', t);
   if (!a && (same.first || same.date !== t)) return pay(false);
   render();
-  open(el('div', { className: 'pop' }, dialogHead(b.n), el('p', {}, `Baki Simpanan yang diisi pada ${dm((a || same).date)} dah termasuk bayaran ${rm(b.c)} ini?`),
-    btn('Dah termasuk', () => { shut(); pay(true); }), btn(`Belum, tolak ${rm(b.c)}`, () => { shut(); pay(false); }, 'btn ghost')));
+  open(el('div', { className: 'pop' }, dialogHead(b.n), el('p', {}, L(`Baki Simpanan yang diisi pada ${dm((a || same).date)} dah termasuk bayaran ${rm(b.c)} ini?`, `Does the Savings balance you entered on ${dm((a || same).date)} already include this ${rm(b.c)} payment?`)),
+    btn(L('Dah termasuk', 'Already included'), () => { shut(); pay(true); }), btn(L(`Belum, tolak ${rm(b.c)}`, `No, take off ${rm(b.c)}`), () => { shut(); pay(false); }, 'btn ghost')));
 }
 function billRow(b, t) {
-  const paid = !!S.paid[b.id], n = diff(t, b.d), when = paid ? 'Dah bayar' : n < 0 ? `Lewat ${-n} hari` : n === 0 ? 'Hari ini' : n === 1 ? 'Esok' : n > 14 ? '' : `${n} hari lagi`, late = n < 0 && !paid;
+  const paid = !!S.paid[b.id], n = diff(t, b.d), when = paid ? L('Dah bayar', 'Paid') : n < 0 ? L(`Lewat ${-n} hari`, `${many(-n, 'day')} late`) : n === 0 ? L('Hari ini', 'Today') : n === 1 ? L('Esok', 'Tomorrow') : n > 14 ? '' : L(`${n} hari lagi`, `In ${many(n, 'day')}`), late = n < 0 && !paid;
   return el('li', { className: 'bill' + (paid ? ' done' : late ? ' lewat' : '') }, el('label', {},
     el('span', { className: 'leaf' }, el('b', {}, +b.d.slice(8)), MONTHS[+b.d.slice(5, 7) - 1]),
     el('span', { className: 'grow name' }, b.n),
     el('span', { className: 'right' }, el('span', { className: 'amt' }, rm(b.c)), when && el('span', { className: paid ? 'cop' : late ? 'bad' : 'muted' }, when)),
-    el('input', { type: 'checkbox', checked: paid, 'data-k': 'bil' + b.id, 'aria-label': `Dah bayar: ${b.n}, ${rm(b.c)}, ${dm(b.d)}`, onchange: e => tick(b, e.target.checked) })));
+    el('input', { type: 'checkbox', checked: paid, 'data-k': 'bil' + b.id, 'aria-label': L(`Dah bayar: ${b.n}, ${rm(b.c)}, ${dm(b.d)}`, `Paid: ${b.n}, ${rm(b.c)}, ${dm(b.d)}`), onchange: e => tick(b, e.target.checked) })));
 }
 
 /* ---------- Halaman ---------- */
 let warnOpen = false;
-const PAGES = { utama: ['Utama', viewHome], belanja: ['Belanja', viewSpend], bil: ['Bil', viewBills], tabung: ['Tabung', viewJars], cabaran: ['Cabaran', viewDuels], data: ['Data', viewData] };
+const PAGES = { utama: [() => L('Utama', 'Home'), viewHome], belanja: [() => L('Belanja', 'Spending'), viewSpend], bil: [() => L('Bil', 'Bills'), viewBills], tabung: [() => L('Tabung', 'Jars'), viewJars], cabaran: [() => L('Cabaran', 'Challenges'), viewDuels], data: [() => 'Data', viewData] };
 // Alamat: #halaman, #belanja/2027-01-10 untuk satu minggu, #belanja/simpanan atau #belanja/kunci untuk satu akaun.
 const weekAt = () => location.hash.split('/')[1];
 const page = () => { const h = location.hash.slice(1).split(/[/?]/)[0]; return h in PAGES ? h : 'utama'; };
@@ -292,32 +292,32 @@ function bigMoney(c) { const n = Math.abs(c); return money(c, 'big' + (n >= 1000
 function daySheet(t) {
   const d = dayNow(t), a = allowance(t), list = daySpends(d), c = sum(list), bills = BILLS.filter(b => b.d === d), w = weekOf(d), now = d === t;
   const sheet = (title, big, ...notes) => el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, title), big, notes,
-    bills.map(b => { const paid = S.paid[b.id]; return p(paid || d >= t ? '' : 'lepas', `${b.n} ${rm(b.c)} ${paid ? 'dah dibayar' : d < t ? 'belum dibayar' : now ? 'kena bayar hari ini' : 'kena bayar'}`); }),
-    AUTO.filter(x => x.d === d && x.k === 'elaun').map(x => p('', `${x.n} ${rm(x.c)}`)));
-  if (now && !a) return el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, t > END ? 'Plan dah tamat' : 'Plan belum bermula'), p('', t > END ? `Tempoh plan tamat pada ${dm(END)}. Tengok pelekat kau dalam Cabaran.` : `Mula catat pada ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`));
-  if (now) return sheet('Boleh belanja hari ini', bigMoney(a.can), p('', a.left < 0 ? `Dah terlebih ${rm(-a.left)} daripada bajet minggu ini.`
-    : a.over ? `Lebih ${rm(a.over)} hari ini. Baki minggu ${rm(a.left)}.` : `Tinggal ${rm(a.left)} untuk ${a.days} hari.`),
-    track((S.weeks[w.d] || 0) / w.b, `Minggu ini ${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)}`), p('kecil', `${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)} minggu ini`));
-  if (d > t) return sheet('Bil pada hari itu', bills.length ? bigMoney(sum(bills)) : p('num big kata', 'Tiada'));
+    bills.map(b => { const paid = S.paid[b.id]; return p(paid || d >= t ? '' : 'lepas', `${b.n} ${rm(b.c)} ${paid ? L('dah dibayar', 'paid') : d < t ? L('belum dibayar', 'not paid yet') : now ? L('kena bayar hari ini', 'due today') : L('kena bayar', 'due')}`); }),
+    AUTO.filter(x => x.d === d && x.k === 'elaun').map(x => p('', L(`${x.n} ${rm(x.c)}`, `Allowance in ${rm(x.c)}`))));
+  if (now && !a) return el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, t > END ? L('Plan dah tamat', 'The plan has ended') : L('Plan belum bermula', 'The plan has not started')), p('', t > END ? L(`Tempoh plan tamat pada ${dm(END)}. Tengok pelekat kau dalam Cabaran.`, `The plan ended on ${dm(END)}. See your stickers in Challenges.`) : L(`Mula catat pada ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`, `Start logging on ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`)));
+  if (now) return sheet(L('Boleh belanja hari ini', 'You can spend today'), bigMoney(a.can), p('', a.left < 0 ? L(`Dah terlebih ${rm(-a.left)} daripada bajet minggu ini.`, `${rm(-a.left)} over this week's budget.`)
+    : a.over ? L(`Lebih ${rm(a.over)} hari ini. Baki minggu ${rm(a.left)}.`, `${rm(a.over)} over today. ${rm(a.left)} left this week.`) : L(`Tinggal ${rm(a.left)} untuk ${a.days} hari.`, `${rm(a.left)} left for ${many(a.days, 'day')}.`)),
+    track((S.weeks[w.d] || 0) / w.b, L(`Minggu ini ${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)}`, `This week ${rm(S.weeks[w.d] || 0)} of ${rm(w.b)}`)), p('kecil', L(`${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)} minggu ini`, `${rm(S.weeks[w.d] || 0)} of ${rm(w.b)} this week`)));
+  if (d > t) return sheet(L('Bil pada hari itu', 'Bills that day'), bills.length ? bigMoney(sum(bills)) : p('num big kata', L('Tiada', 'None')));
   const only = w && logged(w) && !weekSpends(w).length && !fullZero(w);
-  return sheet('Dibelanja hari itu', c || isZero(d) ? bigMoney(c) : p('num big kata', only ? 'Tak dipecahkan' : 'Belum catat'),
-    p('', c ? list.map(x => x.n || CATS[x.k]).slice(0, 3).join(', ') + (list.length > 3 ? ` dan ${list.length - 3} lagi` : '') : isZero(d) ? 'Hari tanpa belanja.' : only ? `Minggu itu diisi jumlah sahaja: ${rm(S.weeks[w.d])}.` : ''));
+  return sheet(L('Dibelanja hari itu', 'Spent that day'), c || isZero(d) ? bigMoney(c) : p('num big kata', only ? L('Tak dipecahkan', 'Not itemised') : L('Belum catat', 'Not logged')),
+    p('', c ? list.map(x => nota(x) || CATS[x.k]).slice(0, 3).join(', ') + (list.length > 3 ? L(` dan ${list.length - 3} lagi`, ` and ${list.length - 3} more`) : '') : isZero(d) ? L('Hari tanpa belanja.', 'A no-spend day.') : only ? L(`Minggu itu diisi jumlah sahaja: ${rm(S.weeks[w.d])}.`, `That week only has a total: ${rm(S.weeks[w.d])}.`) : ''));
 }
 function heroCard(t) {
   const d = dayNow(t), stage = el('div', { className: 'stage' }, daySheet(t));
   Gerak.drag(stage, n => goDay(addDays(dayNow(today()), n)));
   const step = n => () => goDay(addDays(dayNow(today()), n));
-  return el('section', { className: 'hero c5' }, stage, el('div', { className: 'langkah' }, iconBtn('kiri', 'Hari sebelum', step(-1), '', { disabled: d <= PLAN.first }), iconBtn('kanan', 'Hari selepas', step(1), '', { disabled: d >= END })));
+  return el('section', { className: 'hero c5' }, stage, el('div', { className: 'langkah' }, iconBtn('kiri', L('Hari sebelum', 'Previous day'), step(-1), '', { disabled: d <= PLAN.first }), iconBtn('kanan', L('Hari selepas', 'Next day'), step(1), '', { disabled: d >= END })));
 }
 // Empat benda yang selalu dibuat, satu tekan.
 function quick(t) {
   const a = allowance(t), d = dayNow(t), now = d === t, open = d >= PLAN.first && d <= lastDay(t), zero = !!C.zero[t];
   const tile = (ic, label, fn, k, more = {}) => btn([el('span', { className: 'petak' }, icon(ic)), el('span', {}, label)], fn, 'pantas', { 'data-k': k, ...more });
-  return el('div', { className: 'empat c5' }, tile('tambah', 'Catat', () => logSpend(now ? undefined : d), 'catat', { disabled: !open }),
-    now ? tile('cek', zero ? 'Batal tanda' : 'Tak belanja', () => zero ? commit(() => markZero(t, false), 'Tanda dibuang.') : commit(() => markZero(t, true), 'Bagus. Hari ini ditanda tanpa belanja.'), 'kosong', { disabled: !a || a.spent > 0, 'aria-pressed': String(zero) })
-      : tile('utama', 'Hari ini', () => goDay(t), 'hari-ini'),
-    tile('dompet', 'Isi baki', setBalance, 'baki'),
-    el('a', { href: '#cabaran', className: 'pantas', 'data-k': 'ke-cabaran' }, el('span', { className: 'petak' }, icon('cabaran')), el('span', {}, 'Cabaran')));
+  return el('div', { className: 'empat c5' }, tile('tambah', L('Catat', 'Log'), () => logSpend(now ? undefined : d), 'catat', { disabled: !open }),
+    now ? tile('cek', zero ? L('Batal tanda', 'Unmark') : L('Tak belanja', 'No spend'), () => zero ? commit(() => markZero(t, false), L('Tanda dibuang.', 'Mark removed.')) : commit(() => markZero(t, true), L('Bagus. Hari ini ditanda tanpa belanja.', 'Nice. Today is marked as a no-spend day.')), 'kosong', { disabled: !a || a.spent > 0, 'aria-pressed': String(zero) })
+      : tile('utama', L('Hari ini', 'Today'), () => goDay(t), 'hari-ini'),
+    tile('dompet', L('Isi baki', 'Set balance'), setBalance, 'baki'),
+    el('a', { href: '#cabaran', className: 'pantas', 'data-k': 'ke-cabaran' }, el('span', { className: 'petak' }, icon('cabaran')), el('span', {}, L('Cabaran', 'Challenges'))));
 }
 // Tukar hari: kad baru masuk dari arah yang ditekan.
 function goDay(d) {
@@ -330,61 +330,61 @@ function goDay(d) {
 }
 function pickDay(m) {
   const t = today(), d = inPlan(dayNow(t)), was = m && $('dlg').querySelector('.mod [aria-pressed=true]')?.dataset.k.slice(5), old = m && Gerak.before($('dlg')); m = m || monthOf(d);
-  open(el('div', { className: 'pop' }, dialogHead('Pilih hari'), monthTabs(m, pickDay), monthGrid(t, m, { sel: d, pick: x => { shut(); goDay(x); } }),
-    el('div', { className: 'petunjuk' }, el('span', {}, el('i', { className: 'p-bil' }), 'Bil belum dibayar'), el('span', {}, el('i', { className: 'p-lunas' }), 'Dah dibayar'))));
+  open(el('div', { className: 'pop' }, dialogHead(L('Pilih hari', 'Pick a day')), monthTabs(m, pickDay), monthGrid(t, m, { sel: d, pick: x => { shut(); goDay(x); } }),
+    el('div', { className: 'petunjuk' }, el('span', {}, el('i', { className: 'p-bil' }), L('Bil belum dibayar', 'Bill not paid')), el('span', {}, el('i', { className: 'p-lunas' }), L('Dah dibayar', 'Paid')))));
   focusKey('bulan' + m);
   if (old) { Gerak.segment($('dlg'), old); Gerak.slide($('dlg').querySelector('.cal'), Math.sign(m.localeCompare(was))); }
 }
-const monthTabs = (m, go) => el('div', { className: 'mod', role: 'group', 'aria-label': 'Pilih bulan' }, PLAN_MONTHS.map(k => btn(MONTHS[+k.slice(5) - 1], () => go(k), '', { 'aria-pressed': String(k === m), 'data-k': 'bulan' + k })));
+const monthTabs = (m, go) => el('div', { className: 'mod', role: 'group', 'aria-label': L('Pilih bulan', 'Pick a month') }, PLAN_MONTHS.map(k => btn(MONTHS[+k.slice(5) - 1], () => go(k), '', { 'aria-pressed': String(k === m), 'data-k': 'bulan' + k })));
 function warnCard(t) {
   if (t >= END) return null;
   const { spells, min, from } = lowSpells(t);
-  if (!spells.length) return card('tip warn c12', el('span', { className: 'bulat' }, icon('daun')), p('', `Simpanan dijangka kekal atas ${rm(LOW)}. Paling rendah ${rm(min.v)} pada ${dm(min.d)}.`));
+  if (!spells.length) return card('tip warn c12', el('span', { className: 'bulat' }, icon('daun')), p('', L(`Simpanan dijangka kekal atas ${rm(LOW)}. Paling rendah ${rm(min.v)} pada ${dm(min.d)}.`, `Savings should stay above ${rm(LOW)}. Lowest is ${rm(min.v)} on ${dm(min.d)}.`)));
   return card('coral warn c12', el('span', { className: 'bulat', style: '--w:var(--bad)' }, icon('amaran')), el('details', { open: warnOpen, ontoggle: e => { warnOpen = e.target.open; } },
-    el('summary', { 'data-k': 'amaran' }, el('span', {}, el('strong', {}, `Simpanan akan jatuh ke ${rm(min.v)}`), `Tambah ${rm(LOW - min.v)} ${spells[0].from === from ? 'sekarang' : 'sebelum ' + dm(spells[0].from)}.`)),
-    p('', `Paling rendah pada ${dm(min.d)}. Tambahan itu cukup untuk kekal atas ${rm(LOW)}.`),
-    el('ul', {}, spells.map(s => el('li', {}, (s.from === s.to ? dm(s.from) : `${dm(s.from)} hingga ${dm(s.to)}`) + `: paling rendah ${rm(s.min)}`)))));
+    el('summary', { 'data-k': 'amaran' }, el('span', {}, el('strong', {}, L(`Simpanan akan jatuh ke ${rm(min.v)}`, `Savings will drop to ${rm(min.v)}`)), L(`Tambah ${rm(LOW - min.v)} ${spells[0].from === from ? 'sekarang' : 'sebelum ' + dm(spells[0].from)}.`, `Add ${rm(LOW - min.v)} ${spells[0].from === from ? 'now' : 'before ' + dm(spells[0].from)}.`))),
+    p('', L(`Paling rendah pada ${dm(min.d)}. Tambahan itu cukup untuk kekal atas ${rm(LOW)}.`, `Lowest on ${dm(min.d)}. That top-up is enough to stay above ${rm(LOW)}.`)),
+    el('ul', {}, spells.map(s => el('li', {}, (s.from === s.to ? dm(s.from) : L(`${dm(s.from)} hingga ${dm(s.to)}`, `${dm(s.from)} to ${dm(s.to)}`)) + L(`: paling rendah ${rm(s.min)}`, `: lowest ${rm(s.min)}`))))));
 }
 const accountNote = (k, t) => {
   const b = balances(t), plan = planned(t), late = overdue(t).sum;
-  return k === 'simpanan' ? heldForBills(t) ? 'Belum kosong sebab ada bil belum dibayar.' : late ? `Selepas bil lewat ${rm(b.simpanan - late)}.` : `Plan hari ini ${rm(plan.simpanan)}.`
-    : waitingSweep(t) ? 'Baki minggu ini belum masuk. Isi belanja dahulu.' : `Plan hari ini ${rm(plan.kunci)}.`;
+  return k === 'simpanan' ? heldForBills(t) ? L('Belum kosong sebab ada bil belum dibayar.', 'Not empty yet because a bill is not paid.') : late ? L(`Selepas bil lewat ${rm(b.simpanan - late)}.`, `After late bills ${rm(b.simpanan - late)}.`) : L(`Plan hari ini ${rm(plan.simpanan)}.`, `Plan for today ${rm(plan.simpanan)}.`)
+    : waitingSweep(t) ? L('Baki minggu ini belum masuk. Isi belanja dahulu.', "This week's leftover is not in yet. Log your spending first.") : L(`Plan hari ini ${rm(plan.kunci)}.`, `Plan for today ${rm(plan.kunci)}.`);
 };
 function accounts(t) {
   const b = balances(t), one = (k, n, ic) => el('a', { href: '#belanja/' + k, className: 'card akaun', 'data-k': 'akaun-' + k }, el('span', { className: 'bulat' }, icon(ic)), el('span', {}, n), el('b', {}, rm(b[k])));
-  return el('section', { className: 'c5' }, head('Akaun', el('span', { className: 'muted' }, `Semua ${rm(b.belanja + b.simpanan + b.kunci)}`)), el('div', { className: 'dua' }, one('simpanan', 'Simpanan', 'dompet'), one('kunci', 'Kunci', 'kunci')));
+  return el('section', { className: 'c5' }, head(L('Akaun', 'Accounts'), el('span', { className: 'muted' }, L(`Semua ${rm(b.belanja + b.simpanan + b.kunci)}`, `Total ${rm(b.belanja + b.simpanan + b.kunci)}`))), el('div', { className: 'dua' }, one('simpanan', L('Simpanan', 'Savings'), 'dompet'), one('kunci', L('Kunci', 'Locked'), 'kunci')));
 }
 const part = (cls, title, more, body) => el('section', { className: cls }, head(title, more), el('div', { className: 'card' }, body));
-const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x.k), el('span', { className: 'grow' }, el('span', {}, x.n || CATS[x.k]), (x.n || when) && el('span', { className: 'muted' }, [x.n && CATS[x.k], when].filter(Boolean).join(', '))), el('span', { className: 'amt' }, rm(x.c)), del);
+const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x.k), el('span', { className: 'grow' }, el('span', {}, nota(x) || CATS[x.k]), (x.n || when) && el('span', { className: 'muted' }, [x.n && CATS[x.k], when].filter(Boolean).join(', '))), el('span', { className: 'amt' }, rm(x.c)), del);
 function viewHome(t) {
   const late = overdue(t).list, next = late.length ? late.slice(0, 2) : BILLS.filter(b => b.d >= t && !S.paid[b.id]).slice(0, 2), last = spendsIn(PLAN.first, t).filter(x => !x.b).slice(0, 4);
   return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), accounts(t)),
-    syncErr && card('c12 row', p('bad', syncErr), btn('Cuba lagi', sync, 'text', { 'data-k': 'sync2' })),
-    part('c5', late.length ? `${late.length} bil lewat` : 'Bil seterusnya', link('Semua bil', 'bil'), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', 'Semua bil dalam plan dah dibayar.')),
-    part('c7', 'Belanja terkini', link('Semua', 'belanja', 'text', { 'aria-label': 'Semua belanja' }), last.length ? el('ul', { className: 'list' }, last.map(x => spendRow(x, dayText(x.d, t)))) : p('muted', 'Belum ada belanja dicatat. Tekan Catat untuk mula.')),
+    syncErr && card('c12 row', p('bad', syncErr), btn(L('Cuba lagi', 'Try again'), sync, 'text', { 'data-k': 'sync2' })),
+    part('c5', late.length ? L(`${late.length} bil lewat`, `${many(late.length, 'late bill')}`) : L('Bil seterusnya', 'Next bills'), link(L('Semua bil', 'All bills'), 'bil'), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', L('Semua bil dalam plan dah dibayar.', 'All bills in the plan are paid.'))),
+    part('c7', L('Belanja terkini', 'Recent spending'), link(L('Semua', 'All'), 'belanja', 'text', { 'aria-label': L('Semua belanja', 'All spending') }), last.length ? el('ul', { className: 'list' }, last.map(x => spendRow(x, dayText(x.d, t)))) : p('muted', L('Belum ada belanja dicatat. Tekan Catat untuk mula.', 'Nothing logged yet. Tap Log to start.'))),
     needBackup(lastBackup(), t) && !(syncOn() && auth) && backupCard(t));
 }
 
-const segs = k => el('nav', { className: 'mod', 'aria-label': 'Pilih graf' }, [['', 'Belanja'], ['simpanan', 'Simpanan'], ['kunci', 'Kunci']].map(([x, n]) => link(n, 'belanja' + (x && '/' + x), '', { 'aria-current': x === k ? 'page' : null, 'data-k': 'mod' + (x || 'belanja') })));
+const segs = k => el('nav', { className: 'mod', 'aria-label': L('Pilih graf', 'Pick a chart') }, [['', L('Belanja', 'Spending')], ['simpanan', L('Simpanan', 'Savings')], ['kunci', L('Kunci', 'Locked')]].map(([x, n]) => link(n, 'belanja' + (x && '/' + x), '', { 'aria-current': x === k ? 'page' : null, 'data-k': 'mod' + (x || 'belanja') })));
 // Enam minggu di sekeliling yang dipilih, supaya setiap bar cukup lebar untuk jari.
 const around = (i, last) => { const a = Math.max(0, Math.min(i - 3, last - 5)); return PLAN.weeks.slice(a, a + 6); };
 function viewBalance(t, k) {
-  const W = PLAN.weeks, f = levels(t), now = currentWeek(t) || W[t > END ? W.length - 1 : 0], w = W.find(x => x.d === balWeek) || now, i = W.indexOf(w), name = k === 'kunci' ? 'Kunci' : 'Simpanan', b = balances(t);
+  const W = PLAN.weeks, f = levels(t), now = currentWeek(t) || W[t > END ? W.length - 1 : 0], w = W.find(x => x.d === balWeek) || now, i = W.indexOf(w), name = k === 'kunci' ? L('Kunci', 'Locked') : L('Simpanan', 'Savings'), b = balances(t);
   // Simpanan: hari paling rendah dalam minggu itu, tanpa hari akhir plan (duit dipindah keluar), sama seperti amaran. Kunci: hari terakhir minggu itu.
   const at = x => {
     const days = daysOf(x).map(d => d < PLAN.first ? PLAN.first : d);
     const d = k === 'kunci' ? x === now && t < x.s ? days.find(z => z === t) || x.s : x.s : days.filter(z => z < END).reduce((a, z) => f(z)[k] < f(a)[k] ? z : a);
     return { d, ...f(d) };
   };
-  const pick = d => { balWeek = d; render(); }, x = at(w), low = k === 'simpanan' && x[k] < LOW, kind = x.real ? 'Sebenar' : k === 'kunci' ? 'Plan' : 'Jangkaan';
-  const items = around(i, W.length - 1).map(z => { const y = at(z), lo = k === 'simpanan' && y[k] < LOW; return { k: z.d, label: dm(z.d), v: y[k], tip: rm(y[k]), cls: [!y.real && 'depan', lo && 'rendah'].filter(Boolean).join(' '), say: `Minggu ${weekName(z)}: ${rm(y[k])} pada ${dm(y.d)}${lo ? ', bawah had' : ''}` }; });
+  const pick = d => { balWeek = d; render(); }, x = at(w), low = k === 'simpanan' && x[k] < LOW, kind = x.real ? L('Sebenar', 'Actual') : k === 'kunci' ? 'Plan' : L('Jangkaan', 'Forecast');
+  const items = around(i, W.length - 1).map(z => { const y = at(z), lo = k === 'simpanan' && y[k] < LOW; return { k: z.d, label: dm(z.d), v: y[k], tip: rm(y[k]), cls: [!y.real && 'depan', lo && 'rendah'].filter(Boolean).join(' '), say: L(`Minggu ${weekName(z)}: ${rm(y[k])} pada ${dm(y.d)}${lo ? ', bawah had' : ''}`, `Week ${weekName(z)}: ${rm(y[k])} on ${dm(y.d)}${lo ? ', below the limit' : ''}`) }; });
   return el('div', { className: 'grid' }, segs(k), el('div', { className: 'grid two' },
-    card('', el('div', { className: 'row' }, el('div', {}, el('h2', { className: 'label' }, `${name} hari ini`), money(b[k], 'total')), btn('Isi baki', setBalance, 'btn small ghost', { 'data-k': 'baki' })), p('muted', accountNote(k, t)),
-      fold('jadual', 'Semua baki dalam jadual', el('div', { className: 'scroll', tabIndex: 0, role: 'region', 'aria-label': 'Jadual baki plan dan sebenar' }, el('table', { id: 'table' })))),
-    card('', el('div', { className: 'row' }, el('h2', {}, k === 'kunci' ? 'Setiap minggu' : 'Paling rendah setiap minggu'), el('div', { className: 'row rapat' }, iconBtn('kiri', 'Minggu sebelum', () => pick(W[i - 1].d), '', { disabled: !i }), iconBtn('kanan', 'Minggu selepas', () => pick(W[i + 1].d), '', { disabled: i === W.length - 1 }))),
-      bars(items, w.d, { limit: k === 'simpanan' ? LOW : null, pick, label: `Baki ${name} mengikut minggu` }),
+    card('', el('div', { className: 'row' }, el('div', {}, el('h2', { className: 'label' }, L(`${name} hari ini`, `${name} today`)), money(b[k], 'total')), btn(L('Isi baki', 'Set balance'), setBalance, 'btn small ghost', { 'data-k': 'baki' })), p('muted', accountNote(k, t)),
+      fold('jadual', L('Semua baki dalam jadual', 'All balances in a table'), el('div', { className: 'scroll', tabIndex: 0, role: 'region', 'aria-label': L('Jadual baki plan dan sebenar', 'Table of planned and actual balances') }, el('table', { id: 'table' })))),
+    card('', el('div', { className: 'row' }, el('h2', {}, k === 'kunci' ? L('Setiap minggu', 'Every week') : L('Paling rendah setiap minggu', 'Lowest point each week')), el('div', { className: 'row rapat' }, iconBtn('kiri', L('Minggu sebelum', 'Previous week'), () => pick(W[i - 1].d), '', { disabled: !i }), iconBtn('kanan', L('Minggu selepas', 'Next week'), () => pick(W[i + 1].d), '', { disabled: i === W.length - 1 }))),
+      bars(items, w.d, { limit: k === 'simpanan' ? LOW : null, pick, label: L(`Baki ${name} mengikut minggu`, `${name} balance by week`) }),
       el('div', { className: 'baki row' }, el('span', {}, `${kind}, ${dm(x.d)}`), el('span', { className: 'right' }, el('b', { className: low ? 'bad' : '' }, rm(x[k])), x.real && x[k] !== x.plan[k] && el('span', { className: 'muted' }, `Plan ${rm(x.plan[k])}`))),
-      el('div', { className: 'petunjuk' }, [['real', 'Sebenar'], ['next', k === 'kunci' ? 'Ikut plan' : 'Jangkaan'], k === 'simpanan' && ['had', 'Bawah had'], k === 'simpanan' && ['garis', 'Had ' + rm(LOW)]].filter(Boolean).map(([c, n]) => el('span', {}, el('i', { className: 'p-' + c }), n))))));
+      el('div', { className: 'petunjuk' }, [['real', L('Sebenar', 'Actual')], ['next', k === 'kunci' ? L('Ikut plan', 'As planned') : L('Jangkaan', 'Forecast')], k === 'simpanan' && ['had', L('Bawah had', 'Below limit')], k === 'simpanan' && ['garis', L('Had ', 'Limit ') + rm(LOW)]].filter(Boolean).map(([c, n]) => el('span', {}, el('i', { className: 'p-' + c }), n))))));
 }
 function viewSpend(t) {
   if (['simpanan', 'kunci'].includes(weekAt())) return viewBalance(t, weekAt());
@@ -392,26 +392,26 @@ function viewSpend(t) {
   const list = weekSpends(w), spent = S.weeks[w.d] || 0, cats = byCat(list), left = w.b - spent, empty = daysOf(w).filter(isZero).length, days = [...new Set(list.map(x => x.b ? 'b' : x.d))];
   const go = d => { location.hash = 'belanja/' + d; }, last = W.filter(x => x.d <= t).length - 1;
   const m = (w.d < PLAN.first ? PLAN.first : w.s).slice(0, 7);
-  const items = around(i, Math.max(last, 5)).map(x => ({ k: x.d, label: dm(x.d), v: S.weeks[x.d] || 0, tip: logged(x) ? rm(S.weeks[x.d]) : 'Belum diisi', off: x.d > t && x !== w, cls: (S.weeks[x.d] || 0) > x.b ? 'rendah' : '', say: `Minggu ${weekName(x)}: ${logged(x) ? rm(S.weeks[x.d]) : 'belum diisi'}` }));
+  const items = around(i, Math.max(last, 5)).map(x => ({ k: x.d, label: dm(x.d), v: S.weeks[x.d] || 0, tip: logged(x) ? rm(S.weeks[x.d]) : L('Belum diisi', 'Not filled in'), off: x.d > t && x !== w, cls: (S.weeks[x.d] || 0) > x.b ? 'rendah' : '', say: L(`Minggu ${weekName(x)}: ${logged(x) ? rm(S.weeks[x.d]) : 'belum diisi'}`, `Week ${weekName(x)}: ${logged(x) ? rm(S.weeks[x.d]) : 'not filled in'}`) }));
   return el('div', { className: 'grid' }, segs(''), el('div', { className: 'grid two' },
     el('div', { className: 'grid' },
-      card('', el('div', { className: 'row' }, iconBtn('kiri', 'Minggu sebelum', () => go(prev.d), '', { disabled: !i }), el('div', { className: 'pusat' }, el('h2', {}, `Minggu ${i + 1} dari ${W.length}`), p('muted', weekName(w))), iconBtn('kanan', 'Minggu selepas', () => go(W[i + 1].d), '', { disabled: i === W.length - 1 || W[i + 1].d > t })),
-        donut(cats, [money(spent, spent >= 1000000 ? 'panjang' : ''), p('muted', `daripada ${rm(w.b)}`)]),
-        cats.length > 0 && el('ul', { className: 'lagenda', 'aria-label': 'Belanja ikut jenis' }, cats.map(x => el('li', {}, el('i', { style: `background:var(--k-${x.k})` }), el('span', { className: 'grow' }, CATS[x.k]), el('span', { className: 'muted' }, Math.round(x.part * 100) + '%'), el('b', {}, rm(x.c))))),
-        el('div', { className: 'wrap gap' }, w.d <= t && btn('Catat belanja', () => logSpend(w === currentWeek(t) ? undefined : w.s < t ? w.s : t), 'btn', { 'data-k': 'catat2' }), !list.length && w.d <= t && btn(logged(w) ? 'Ubah jumlah' : 'Isi jumlah sahaja', () => setTotal(w), 'btn ghost', { 'data-k': 'jumlah' }))),
+      card('', el('div', { className: 'row' }, iconBtn('kiri', L('Minggu sebelum', 'Previous week'), () => go(prev.d), '', { disabled: !i }), el('div', { className: 'pusat' }, el('h2', {}, L(`Minggu ${i + 1} dari ${W.length}`, `Week ${i + 1} of ${W.length}`)), p('muted', weekName(w))), iconBtn('kanan', L('Minggu selepas', 'Next week'), () => go(W[i + 1].d), '', { disabled: i === W.length - 1 || W[i + 1].d > t })),
+        donut(cats, [money(spent, spent >= 1000000 ? 'panjang' : ''), p('muted', L(`daripada ${rm(w.b)}`, `of ${rm(w.b)}`))]),
+        cats.length > 0 && el('ul', { className: 'lagenda', 'aria-label': L('Belanja ikut jenis', 'Spending by type') }, cats.map(x => el('li', {}, el('i', { style: `background:var(--k-${x.k})` }), el('span', { className: 'grow' }, CATS[x.k]), el('span', { className: 'muted' }, Math.round(x.part * 100) + '%'), el('b', {}, rm(x.c))))),
+        el('div', { className: 'wrap gap' }, w.d <= t && btn(L('Catat belanja', 'Log spending'), () => logSpend(w === currentWeek(t) ? undefined : w.s < t ? w.s : t), 'btn', { 'data-k': 'catat2' }), !list.length && w.d <= t && btn(logged(w) ? L('Ubah jumlah', 'Change total') : L('Isi jumlah sahaja', 'Enter total only'), () => setTotal(w), 'btn ghost', { 'data-k': 'jumlah' }))),
       card(left < 0 ? 'coral tip' : 'tip', el('span', { className: 'bulat', style: left < 0 ? '--w:var(--bad)' : null }, icon(left < 0 ? 'amaran' : 'daun')), el('div', {},
-        el('p', {}, el('b', {}, !logged(w) ? w.s < t ? 'Minggu ini belum diisi' : 'Belum ada belanja' : left < 0 ? `Terlebih ${rm(-left)}` : `${rm(left)} ${swept(w, t) ? 'dah masuk Kunci' : 'masuk Kunci kalau tak diguna'}`)),
-        !logged(w) && p('muted', w.s < t ? `Kunci guna anggaran ${rm(w.p)}.` : `Bajet minggu ini ${rm(w.b)}.`),
-        logged(w) && prev && logged(prev) && w.s < t && p('muted', spent === S.weeks[prev.d] ? 'Sama dengan minggu sebelumnya.' : `${rm(Math.abs(spent - S.weeks[prev.d]))} ${spent < S.weeks[prev.d] ? 'kurang' : 'lebih'} daripada minggu sebelumnya.`),
-        empty > 0 && p('muted', `${empty} hari tanpa belanja.`))),
-      card('', el('h2', {}, 'Setiap minggu'), bars(items, w.d, { limit: w.b, pick: go, label: 'Belanja mengikut minggu' }), el('div', { className: 'petunjuk' }, el('span', {}, el('i', { className: 'p-garis' }), 'Bajet ' + rm(w.b))))),
+        el('p', {}, el('b', {}, !logged(w) ? w.s < t ? L('Minggu ini belum diisi', 'This week is not filled in') : L('Belum ada belanja', 'No spending yet') : left < 0 ? L(`Terlebih ${rm(-left)}`, `${rm(-left)} over`) : L(`${rm(left)} ${swept(w, t) ? 'dah masuk Kunci' : 'masuk Kunci kalau tak diguna'}`, `${rm(left)} ${swept(w, t) ? 'moved to Locked' : 'goes to Locked if not used'}`))),
+        !logged(w) && p('muted', w.s < t ? L(`Kunci guna anggaran ${rm(w.p)}.`, `Locked uses the estimate of ${rm(w.p)}.`) : L(`Bajet minggu ini ${rm(w.b)}.`, `This week's budget is ${rm(w.b)}.`)),
+        logged(w) && prev && logged(prev) && w.s < t && p('muted', spent === S.weeks[prev.d] ? L('Sama dengan minggu sebelumnya.', 'Same as the week before.') : L(`${rm(Math.abs(spent - S.weeks[prev.d]))} ${spent < S.weeks[prev.d] ? 'kurang' : 'lebih'} daripada minggu sebelumnya.`, `${rm(Math.abs(spent - S.weeks[prev.d]))} ${spent < S.weeks[prev.d] ? 'less' : 'more'} than the week before.`)),
+        empty > 0 && p('muted', L(`${empty} hari tanpa belanja.`, `${many(empty, 'no-spend day')}.`)))),
+      card('', el('h2', {}, L('Setiap minggu', 'Every week')), bars(items, w.d, { limit: w.b, pick: go, label: L('Belanja mengikut minggu', 'Spending by week') }), el('div', { className: 'petunjuk' }, el('span', {}, el('i', { className: 'p-garis' }), L('Bajet ', 'Budget ') + rm(w.b))))),
     el('div', { className: 'grid' },
-      card('', el('h2', {}, 'Catatan'), !list.length ? p('muted', logged(w) ? 'Minggu ini ada jumlah sahaja, tanpa catatan satu-satu.' : 'Belum ada catatan minggu ini.') : days.map(d => {
+      card('', el('h2', {}, L('Catatan', 'Entries')), !list.length ? p('muted', logged(w) ? L('Minggu ini ada jumlah sahaja, tanpa catatan satu-satu.', 'This week only has a total, with no separate entries.') : L('Belum ada catatan minggu ini.', 'No entries this week yet.')) : days.map(d => {
         const rows = list.filter(x => d === 'b' ? x.b : !x.b && x.d === d);
-        return el('div', {}, el('p', { className: 'day-head' }, el('span', {}, d === 'b' ? 'Jumlah lama' : dayText(d, t)), rows.length > 1 && el('span', {}, rm(sum(rows)))), el('ul', { className: 'list' }, rows.map(x => spendRow(x, '',
-          btn(icon('tutup'), () => commit(() => removeSpend(x.id), 'Catatan dipadam.'), 'icon buang', { 'aria-label': `Padam ${x.n || CATS[x.k]} ${rm(x.c)}` })))));
+        return el('div', {}, el('p', { className: 'day-head' }, el('span', {}, d === 'b' ? L('Jumlah lama', 'Earlier total') : dayText(d, t)), rows.length > 1 && el('span', {}, rm(sum(rows)))), el('ul', { className: 'list' }, rows.map(x => spendRow(x, '',
+          btn(icon('tutup'), () => commit(() => removeSpend(x.id), L('Catatan dipadam.', 'Entry deleted.')), 'icon buang', { 'data-del': '', 'aria-label': L(`Padam ${nota(x) || CATS[x.k]} ${rm(x.c)}`, `Delete ${nota(x) || CATS[x.k]} ${rm(x.c)}`) })))));
       })),
-      card('lipat', fold('kalendar', `Kalendar ${BULAN[+m.slice(5) - 1]}`, p('muted', 'Tekan satu hari untuk catat.'), monthGrid(t, m, { past: true, week: w.d, pick: d => logSpend(d) }))))));
+      card('lipat', fold('kalendar', L(`Kalendar ${BULAN[+m.slice(5) - 1]}`, `${BULAN[+m.slice(5) - 1]} calendar`), p('muted', L('Tekan satu hari untuk catat.', 'Tap a day to log.')), monthGrid(t, m, { past: true, week: w.d, pick: d => logSpend(d) }))))));
 }
 
 function viewBills(t) {
@@ -419,31 +419,31 @@ function viewBills(t) {
   const due = l => sum(l.filter(b => !S.paid[b.id]));
   const group = (title, list, cls = '', none) => card(cls, head(title, el('b', { className: 'amt' }, due(list) ? rm(due(list)) : '')), list.length ? el('ul', { className: 'list' }, list.map(b => billRow(b, t))) : p('muted', none));
   const later = (k, title, list) => card('lipat', fold(k, [title, due(list) ? el('span', { className: 'muted' }, rm(due(list))) : ''], el('ul', { className: 'list' }, list.map(b => billRow(b, t)))));
-  return el('div', { className: 'grid two' }, el('div', { className: 'grid' }, late.list.length > 0 && group('Bil lewat', late.list, 'coral'), group('14 hari akan datang', next, '', 'Tiada bil dalam 14 hari ini.')),
-    el('div', { className: 'grid' }, far.length > 0 && later('jauh', `Selepas itu, ${far.length} bil`, far), done.length > 0 && later('selesai', `Dah selesai, ${done.length} bil`, done)));
+  return el('div', { className: 'grid two' }, el('div', { className: 'grid' }, late.list.length > 0 && group(L('Bil lewat', 'Late bills'), late.list, 'coral'), group(L('14 hari akan datang', 'Next 14 days'), next, '', L('Tiada bil dalam 14 hari ini.', 'No bills in the next 14 days.'))),
+    el('div', { className: 'grid' }, far.length > 0 && later('jauh', L(`Selepas itu, ${far.length} bil`, `After that, ${many(far.length, 'bill')}`), far), done.length > 0 && later('selesai', L(`Dah selesai, ${done.length} bil`, `Done, ${many(done.length, 'bill')}`), done)));
 }
 
 function viewJars(t) {
   const ids = Object.keys(C.goals).sort((a, b) => C.goals[a].at - C.goals[b].at), free = freeKunci(t), all = Object.entries(C.wants).sort((a, b) => b[1].at - a[1].at), open = all.filter(([, x]) => !x.end), gone = all.filter(([, x]) => x.end);
   return el('div', { className: 'grid' },
-    el('section', { className: 'hero penuh' }, el('div', {}, el('h2', { className: 'label' }, 'Duit Kunci yang belum ditanda'), money(Math.max(0, free), 'total'),
-      free < 0 ? p('bad', `Tabung melebihi baki Kunci sebanyak ${rm(-free)}. Keluarkan sedikit dari tabung.`) : p('muted', `${rm(balances(t).kunci)} dalam Kunci, ${rm(reserved())} ditanda untuk tabung.`),
-      btn('Tabung baru', () => newGoal(), 'btn gap', { 'data-k': 'tabung-baru' }))),
+    el('section', { className: 'hero penuh' }, el('div', {}, el('h2', { className: 'label' }, L('Duit Kunci yang belum ditanda', 'Locked money not set aside')), money(Math.max(0, free), 'total'),
+      free < 0 ? p('bad', L(`Tabung melebihi baki Kunci sebanyak ${rm(-free)}. Keluarkan sedikit dari tabung.`, `Jars hold ${rm(-free)} more than the Locked balance. Take some out of a jar.`)) : p('muted', L(`${rm(balances(t).kunci)} dalam Kunci, ${rm(reserved())} ditanda untuk tabung.`, `${rm(balances(t).kunci)} in Locked, ${rm(reserved())} set aside for jars.`)),
+      btn(L('Tabung baru', 'New jar'), () => newGoal(), 'btn gap', { 'data-k': 'tabung-baru' }))),
     ids.length > 0 && el('div', { className: 'jars' }, ids.map(id => {
       const g = C.goals[id], have = saved(id), x = goalPace(id, t);
-      return card('', el('div', { className: 'jar' }, jarNow(id, have / g.c), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', `daripada ${rm(g.c)}`),
-        p('', !x.left ? 'Dah cukup.' : x.late ? `Tarikh dah lepas. Kurang ${rm(x.left)}.` : x.week ? `${rm(x.week)} seminggu sampai ${dm(g.by)}` : `Kurang ${rm(x.left)}`))),
-        el('div', { className: 'wrap acts' }, x.left > 0 && btn('Masukkan', () => moveGoal(id), 'btn small ghost', { 'data-k': 'masuk' + id, 'aria-label': 'Masukkan duit ke ' + g.n }), fold('lagi' + id, 'Lagi', el('div', { className: 'wrap' }, have > 0 && btn('Keluarkan', () => moveGoal(id, true), 'text', { 'data-k': 'keluar' + id, 'aria-label': 'Keluarkan duit dari ' + g.n }), btn('Ubah', () => newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': 'Ubah ' + g.n }), btn('Buang', () => dropGoal(id), 'text', { 'aria-label': 'Buang ' + g.n })))));
+      return card('', el('div', { className: 'jar' }, jarNow(id, have / g.c), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', L(`daripada ${rm(g.c)}`, `of ${rm(g.c)}`)),
+        p('', !x.left ? L('Dah cukup.', 'Target reached.') : x.late ? L(`Tarikh dah lepas. Kurang ${rm(x.left)}.`, `The date has passed. ${rm(x.left)} short.`) : x.week ? L(`${rm(x.week)} seminggu sampai ${dm(g.by)}`, `${rm(x.week)} a week until ${dm(g.by)}`) : L(`Kurang ${rm(x.left)}`, `${rm(x.left)} to go`)))),
+        el('div', { className: 'wrap acts' }, x.left > 0 && btn(L('Masukkan', 'Add money'), () => moveGoal(id), 'btn small ghost', { 'data-k': 'masuk' + id, 'aria-label': L('Masukkan duit ke ', 'Add money to ') + g.n }), fold('lagi' + id, L('Lagi', 'More'), el('div', { className: 'wrap' }, have > 0 && btn(L('Keluarkan', 'Take out'), () => moveGoal(id, true), 'text', { 'data-k': 'keluar' + id, 'aria-label': L('Keluarkan duit dari ', 'Take money out of ') + g.n }), btn(L('Ubah', 'Edit'), () => newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': L('Ubah ', 'Edit ') + g.n }), btn(L('Buang', 'Remove'), () => dropGoal(id), 'text', { 'data-del': '', 'aria-label': L('Buang ', 'Remove ') + g.n })))));
     })),
-    card('', head('Fikir dulu sebelum beli', btn('Tambah', newWant, 'text', { 'data-k': 'nak' })), p('muted', 'Letak barang di sini, tunggu beberapa hari, kemudian putuskan.'),
-      notSpent() > 0 && p('', el('b', {}, rm(notSpent())), ' tak jadi dibelanja setakat ini.'),
+    card('', head(L('Fikir dulu sebelum beli', 'Think before you buy'), btn(L('Tambah', 'Add'), newWant, 'text', { 'data-k': 'nak' })), p('muted', L('Letak barang di sini, tunggu beberapa hari, kemudian putuskan.', 'Put an item here, wait a few days, then decide.')),
+      notSpent() > 0 && p('', el('b', {}, rm(notSpent())), L(' tak jadi dibelanja setakat ini.', ' not spent so far.')),
       open.length > 0 && el('ul', { className: 'list' }, open.map(([id, x]) => {
         const f = impact(x.c, t), n = diff(t, x.until);
-        return el('li', { style: 'flex-wrap:wrap' }, el('span', { className: 'grow', style: 'flex-basis:220px' }, el('span', {}, el('b', {}, x.n), ', ', rm(x.c)), el('span', { className: 'muted' }, `Sama dengan ${f.days} hari bajet belanja.`),
-          f.low != null && el('span', { className: f.low < LOW ? 'bad' : 'muted' }, `Kalau guna Simpanan, paling rendah jadi ${rm(f.low)} pada ${dm(f.lowDay)}.`), el('span', { className: 'muted' }, n > 0 ? `Tunggu ${n} hari lagi, sampai ${dm(x.until)}.` : 'Masa menunggu dah habis. Masih nak?')),
-          el('span', { className: 'wrap' }, btn('Tak jadi', () => endWant(id, 'batal'), 'btn small ghost', { 'aria-label': 'Tak jadi beli ' + x.n }), n <= 0 && btn('Beli', () => endWant(id, 'beli'), 'btn small ghost', { 'aria-label': 'Beli ' + x.n }), btn('Buang', () => commit(() => { delete C.wants[id]; }, 'Dibuang dari senarai.'), 'text', { 'aria-label': 'Buang ' + x.n })));
+        return el('li', { style: 'flex-wrap:wrap' }, el('span', { className: 'grow', style: 'flex-basis:220px' }, el('span', {}, el('b', {}, x.n), ', ', rm(x.c)), el('span', { className: 'muted' }, L(`Sama dengan ${f.days} hari bajet belanja.`, `Equal to ${many(f.days, 'day')} of spending budget.`)),
+          f.low != null && el('span', { className: f.low < LOW ? 'bad' : 'muted' }, L(`Kalau guna Simpanan, paling rendah jadi ${rm(f.low)} pada ${dm(f.lowDay)}.`, `If you use Savings, its lowest becomes ${rm(f.low)} on ${dm(f.lowDay)}.`)), el('span', { className: 'muted' }, n > 0 ? L(`Tunggu ${n} hari lagi, sampai ${dm(x.until)}.`, `Wait ${many(n, 'more day')}, until ${dm(x.until)}.`) : L('Masa menunggu dah habis. Masih nak?', 'The wait is over. Still want it?'))),
+          el('span', { className: 'wrap' }, btn(L('Tak jadi', 'Skip it'), () => endWant(id, 'batal'), 'btn small ghost', { 'aria-label': L('Tak jadi beli ', 'Skip buying ') + x.n }), n <= 0 && btn(L('Beli', 'Buy'), () => endWant(id, 'beli'), 'btn small ghost', { 'aria-label': L('Beli ', 'Buy ') + x.n }), btn(L('Buang', 'Remove'), () => commit(() => { delete C.wants[id]; }, L('Dibuang dari senarai.', 'Removed from the list.')), 'text', { 'data-del': '', 'aria-label': L('Buang ', 'Remove ') + x.n })));
       })),
-      gone.length > 0 && fold('putus', 'Yang dah diputuskan', el('ul', { className: 'list' }, gone.map(([id, x]) => el('li', {}, el('span', { className: 'grow' }, el('span', {}, x.n), el('span', { className: 'muted' }, x.end === 'batal' ? 'Tak jadi beli' : 'Dah beli')), el('span', { className: 'amt' }, rm(x.c)), btn('Buang', () => commit(() => { delete C.wants[id]; }, 'Dibuang dari senarai.'), 'text', { 'aria-label': 'Buang ' + x.n })))))));
+      gone.length > 0 && fold('putus', L('Yang dah diputuskan', 'Already decided'), el('ul', { className: 'list' }, gone.map(([id, x]) => el('li', {}, el('span', { className: 'grow' }, el('span', {}, x.n), el('span', { className: 'muted' }, x.end === 'batal' ? L('Tak jadi beli', 'Not bought') : L('Dah beli', 'Bought'))), el('span', { className: 'amt' }, rm(x.c)), btn(L('Buang', 'Remove'), () => commit(() => { delete C.wants[id]; }, L('Dibuang dari senarai.', 'Removed from the list.')), 'text', { 'data-del': '', 'aria-label': L('Buang ', 'Remove ') + x.n })))))));
 }
 // Paras balang naik atau turun dari paras lama bila duit dimasukkan atau dikeluarkan.
 const jarWas = {};
@@ -456,26 +456,26 @@ function jarNow(id, part) {
 }
 
 function viewDuels(t) {
-  const w = currentWeek(t), d = w && t >= PLAN.first && C.duels[w.d], r = d && duel(w, d, t), all = badges(t), old = PLAN.weeks.filter(x => x.s < t && C.duels[x.d]).reverse(), ws = weekStreak(t), ls = logStreak(t);
+  const w = currentWeek(t), d = w && t >= PLAN.first && C.duels[w.d], r = d && duel(w, d, t), all = pelekat(t), old = PLAN.weeks.filter(x => x.s < t && C.duels[x.d]).reverse(), ws = weekStreak(t), ls = logStreak(t);
   const won = all.filter(b => b.done), left = all.filter(b => !b.done), stick = l => el('ul', { className: 'stickers' }, l.map(b => el('li', { className: b.done ? '' : 'locked' }, sticker(b.id), el('h3', {}, b.n), !b.done && p('muted', b.how))));
   return el('div', { className: 'grid two' }, el('div', { className: 'grid' },
-    w && t >= PLAN.first ? card('', el('h2', {}, d ? DUELS[d].n : 'Pilih cabaran minggu ini'), p('muted', d ? DUELS[d].how : `Untuk ${weekName(w)}. Satu sahaja.`),
-      d ? [track(r.now / r.goal, ''), p('', { menang: 'Menang! ', kalah: 'Tak dapat minggu ini. Cuba lagi hari Ahad. ', jalan: '' }[r.state], r.money ? `${rm(r.now)} daripada ${rm(r.goal)}` : `${r.now} daripada ${r.goal}`), btn('Tukar cabaran', () => commit(() => { delete C.duels[w.d]; }, 'Cabaran dibuang.'), 'text', { 'data-k': 'tukar' })]
-        : el('div', { className: 'duels' }, Object.entries(DUELS).map(([k, x]) => btn([el('b', {}, x.n), p('muted', x.how)], () => commit(() => { C.duels[w.d] = k; }, 'Cabaran bermula.'), '', { 'data-k': 'duel' + k })))) : card('', el('h2', {}, 'Tiada cabaran sekarang'), p('muted', t > END ? 'Plan dah tamat.' : `Cabaran pertama bermula ${dm(PLAN.first)}.`)),
-    card('stats', el('div', {}, el('p', { className: 'num' }, String(ws)), p('muted', 'minggu berturut bawah bajet')), el('div', {}, el('p', { className: 'num' }, String(ls)), p('muted', 'hari berturut mencatat'))),
-    old.length > 0 && card('lipat', fold('lepas', 'Cabaran lepas', el('ul', { className: 'list' }, old.map(x => el('li', {}, el('span', { className: 'grow' }, el('span', {}, DUELS[C.duels[x.d]].n), el('span', { className: 'muted' }, weekName(x))), el('b', {}, duel(x, C.duels[x.d], t).state === 'menang' ? 'Menang' : 'Tak dapat'))))))),
-    card('', head('Pelekat', el('span', { className: 'muted' }, `${all.filter(b => b.done).length} daripada ${all.length}`)), won.length ? stick(won) : p('muted', 'Belum ada pelekat.'), left.length > 0 && fold('pelekat', `Belum dapat, ${left.length} lagi`, stick(left))));
+    w && t >= PLAN.first ? card('', el('h2', {}, d ? DUELS[d].n : L('Pilih cabaran minggu ini', "Pick this week's challenge")), p('muted', d ? DUELS[d].how : L(`Untuk ${weekName(w)}. Satu sahaja.`, `For ${weekName(w)}. Only one.`)),
+      d ? [track(r.now / r.goal, ''), p('', { menang: L('Menang! ', 'You won! '), kalah: L('Tak dapat minggu ini. Cuba lagi hari Ahad. ', 'Not this week. Try again on Sunday. '), jalan: '' }[r.state], r.money ? L(`${rm(r.now)} daripada ${rm(r.goal)}`, `${rm(r.now)} of ${rm(r.goal)}`) : L(`${r.now} daripada ${r.goal}`, `${r.now} of ${r.goal}`)), btn(L('Tukar cabaran', 'Change challenge'), () => commit(() => { delete C.duels[w.d]; }, L('Cabaran dibuang.', 'Challenge removed.')), 'text', { 'data-k': 'tukar' })]
+        : el('div', { className: 'duels' }, Object.entries(DUELS).map(([k, x]) => btn([el('b', {}, x.n), p('muted', x.how)], () => commit(() => { C.duels[w.d] = k; }, L('Cabaran bermula.', 'Challenge started.')), '', { 'data-k': 'duel' + k })))) : card('', el('h2', {}, L('Tiada cabaran sekarang', 'No challenge right now')), p('muted', t > END ? L('Plan dah tamat.', 'The plan has ended.') : L(`Cabaran pertama bermula ${dm(PLAN.first)}.`, `The first challenge starts on ${dm(PLAN.first)}.`))),
+    card('stats', el('div', {}, el('p', { className: 'num' }, String(ws)), p('muted', L('minggu berturut bawah bajet', 'weeks in a row under budget'))), el('div', {}, el('p', { className: 'num' }, String(ls)), p('muted', L('hari berturut mencatat', 'days in a row logged')))),
+    old.length > 0 && card('lipat', fold('lepas', L('Cabaran lepas', 'Past challenges'), el('ul', { className: 'list' }, old.map(x => el('li', {}, el('span', { className: 'grow' }, el('span', {}, DUELS[C.duels[x.d]].n), el('span', { className: 'muted' }, weekName(x))), el('b', {}, duel(x, C.duels[x.d], t).state === 'menang' ? L('Menang', 'Won') : L('Tak dapat', 'Missed')))))))),
+    card('', head(L('Pelekat', 'Stickers'), el('span', { className: 'muted' }, L(`${all.filter(b => b.done).length} daripada ${all.length}`, `${all.filter(b => b.done).length} of ${all.length}`))), won.length ? stick(won) : p('muted', L('Belum ada pelekat.', 'No stickers yet.')), left.length > 0 && fold('pelekat', L(`Belum dapat, ${left.length} lagi`, `${left.length} more to earn`), stick(left))));
 }
 
 /* ---------- Data ---------- */
 const lastBackup = () => { try { const d = localStorage.getItem(BACKUP_KEY); return isDate(d) ? d : null; } catch { return null; } };
-const backupCard = () => card('c12 row salin', p('muted', lastBackup() ? `Salinan terakhir ${dm(lastBackup())}` : 'Belum ada salinan data'), btn('Muat turun', download, 'text', { 'aria-label': 'Muat turun salinan data', 'data-k': 'salin' }));
+const backupCard = () => card('c12 row salin', p('muted', lastBackup() ? L(`Salinan terakhir ${dm(lastBackup())}`, `Last backup ${dm(lastBackup())}`) : L('Belum ada salinan data', 'No data backup yet')), btn(L('Muat turun', 'Download'), download, 'text', { 'aria-label': L('Muat turun salinan data', 'Download a data backup'), 'data-k': 'salin' }));
 function download() {
   const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'plan-simpanan-salinan-v2', asal: S, ciri: C }, null, 1)], { type: 'application/json' }));
   el('a', { href: url, download: `simpanan-${today()}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   try { localStorage.setItem(BACKUP_KEY, today()); } catch { /* peringatan kekal */ }
-  render(); toast('Salinan dimuat turun.');
+  render(); toast(L('Salinan dimuat turun.', 'Backup downloaded.'));
 }
 // Fail lama (data asal sahaja) dan fail baru diterima. Satu bahagian rosak, seluruh fail ditolak.
 function readBackup(raw) {
@@ -487,49 +487,56 @@ function readBackup(raw) {
 async function importFile(f) {
   let next = null;
   try { next = readBackup(JSON.parse(await f.text())); } catch { /* bukan JSON */ }
-  if (!next) return toast('Fail ini rosak atau bukan salinan plan simpanan. Data tak berubah.');
+  if (!next) return toast(L('Fail ini rosak atau bukan salinan plan simpanan. Data tak berubah.', 'This file is damaged or is not a savings plan backup. Your data has not changed.'));
   const total = s => { const mine = S; S = s; const b = balances(today()); S = mine; return rm(b.belanja + b.simpanan + b.kunci); };
-  open(el('div', { className: 'pop' }, dialogHead('Ganti data sekarang?'), el('table', {}, el('thead', {}, el('tr', {}, ['', 'Sekarang', 'Salinan'].map(x => el('th', { scope: 'col' }, x)))), el('tbody', {},
-    [['Jumlah hari ini', total(S), total(next.s)], ['Minggu diisi', Object.keys(S.weeks).length, Object.keys(next.s.weeks).length], ['Bil dibayar', Object.keys(S.paid).length, Object.keys(next.s.paid).length], ['Catatan belanja', Object.keys(C.spends).length, next.c ? Object.keys(next.c.spends).length : 'Kekal'], ['Tabung', Object.keys(C.goals).length, next.c ? Object.keys(next.c.goals).length : 'Kekal']].map(r => el('tr', {}, r.map(x => el('td', {}, String(x))))))),
-    btn('Ganti dengan salinan', () => { shut(); commit(() => { S = next.s; if (next.c) C = next.c; }, 'Data dari salinan dah dibuka.'); }), btn('Kekalkan data sekarang', shut, 'btn ghost')));
+  open(el('div', { className: 'pop' }, dialogHead(L('Ganti data sekarang?', 'Replace current data?')), el('table', {}, el('thead', {}, el('tr', {}, ['', L('Sekarang', 'Current'), L('Salinan', 'Backup')].map(x => el('th', { scope: 'col' }, x)))), el('tbody', {},
+    [[L('Jumlah hari ini', 'Total today'), total(S), total(next.s)], [L('Minggu diisi', 'Weeks filled in'), Object.keys(S.weeks).length, Object.keys(next.s.weeks).length], [L('Bil dibayar', 'Bills paid'), Object.keys(S.paid).length, Object.keys(next.s.paid).length], [L('Catatan belanja', 'Spending entries'), Object.keys(C.spends).length, next.c ? Object.keys(next.c.spends).length : L('Kekal', 'Kept')], [L('Tabung', 'Jars'), Object.keys(C.goals).length, next.c ? Object.keys(next.c.goals).length : L('Kekal', 'Kept')]].map(r => el('tr', {}, r.map(x => el('td', {}, String(x))))))),
+    btn(L('Ganti dengan salinan', 'Replace with backup'), () => { shut(); commit(() => { S = next.s; if (next.c) C = next.c; }, L('Data dari salinan dah dibuka.', 'Data from the backup is open.')); }), btn(L('Kekalkan data sekarang', 'Keep current data'), shut, 'btn ghost')));
 }
+// Pilihan bahasa disimpan pada peranti ini sahaja.
+function pickLang(k) {
+  try { localStorage.setItem(LKEY, k); } catch { /* kekal sampai halaman ditutup */ }
+  $('toast').hidden = true; setLang(k); syncErr = ''; render();
+}
+const langTabs = () => el('div', { className: 'mod', role: 'group', 'aria-label': 'Bahasa / Language' }, [['ms', 'Bahasa Melayu'], ['en', 'English']].map(([k, n]) => btn(n, () => pickLang(k), '', { lang: k, 'aria-pressed': String((k === 'en') === EN), 'data-k': 'bahasa-' + k })));
 function viewData(t) {
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); } });
   const recs = [...S.recs].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at);
   return el('div', { className: 'grid two' }, el('div', { className: 'grid' },
-    card('', el('h2', {}, 'Telefon dan laptop'), syncOn() ? auth ? [p('', `Log masuk sebagai ${auth.email}.`), p(syncErr ? 'bad' : 'muted', syncSay()), el('div', { className: 'wrap', style: 'margin-top:12px' }, btn('Sync sekarang', sync, 'btn small', { 'data-k': 'sync' }), btn('Log keluar', async () => { await signOut(); render(); toast('Dah log keluar. Data kekal di peranti ini.'); }, 'text'))]
-      : [sentTo ? p('', `Email pengesahan dah dihantar ke ${sentTo}. Tekan pautan dalam email itu, kemudian log masuk di sini.`) : p('muted', 'Kali pertama, buat akaun dulu. Lepas itu log masuk di setiap peranti.'), el('div', { className: 'wrap', style: 'margin-top:12px' }, !sentTo && btn('Buat akaun', () => login(true), 'btn', { 'data-k': 'daftar' }), btn('Log masuk', () => login(), sentTo ? 'btn' : 'btn ghost', { 'data-k': 'masuk' }))] : p('muted', 'Sync belum disambung. Sekarang data disimpan dalam pelayar ini sahaja.')),
-    card('', el('h2', {}, 'Salinan data'), p('muted', lastBackup() ? `Salinan terakhir: ${dm(lastBackup())} ${lastBackup().slice(0, 4)}.` : 'Belum ada salinan dimuat turun dari pelayar ini.'), el('div', { className: 'wrap', style: 'margin-top:12px' }, btn('Muat turun salinan', download, 'btn small', { 'data-k': 'muat' }), btn('Buka salinan', () => file.click(), 'btn small ghost', { 'data-k': 'buka' }), file))),
-    card('', head('Baki sebenar', btn('Isi baki', setBalance, 'btn small', { 'data-k': 'baki2' })), p('muted', 'Baki dari app bank yang kau pernah isi. Yang terbaru dipakai dalam kiraan.'), recs.length ? el('ul', { className: 'list' }, recs.map(r => el('li', {}, el('span', { className: 'grow' }, el('span', {}, [r.simpanan != null && `Simpanan ${rm(r.simpanan)}`, r.kunci != null && `Kunci ${rm(r.kunci)}`].filter(Boolean).join(', ')), el('span', { className: 'muted' }, dm(r.date))),
-      btn('Padam', () => commit(() => { S.recs = S.recs.filter(x => x.at !== r.at || x.date !== r.date); }, 'Rekod baki dipadam.'), 'text', { 'aria-label': `Padam baki ${dm(r.date)}` })))) : null),
-    noticeCard(), p('muted credit', 'Gambar: micheile henderson, Mockuuups dan Joshua Kettle, dari Unsplash. Fon: Outfit.'));
+    card('', el('h2', {}, L('Bahasa', 'Language')), langTabs()),
+    card('', el('h2', {}, L('Telefon dan laptop', 'Phone and laptop')), syncOn() ? auth ? [p('', L(`Log masuk sebagai ${auth.email}.`, `Logged in as ${auth.email}.`)), p(syncErr ? 'bad' : 'muted', syncSay()), el('div', { className: 'wrap', style: 'margin-top:12px' }, btn(L('Sync sekarang', 'Sync now'), sync, 'btn small', { 'data-k': 'sync' }), btn(L('Log keluar', 'Log out'), async () => { await signOut(); render(); toast(L('Dah log keluar. Data kekal di peranti ini.', 'Logged out. Your data stays on this device.')); }, 'text'))]
+      : [sentTo ? p('', L(`Email pengesahan dah dihantar ke ${sentTo}. Tekan pautan dalam email itu, kemudian log masuk di sini.`, `A confirmation email was sent to ${sentTo}. Tap the link in it, then log in here.`)) : p('muted', L('Kali pertama, buat akaun dulu. Lepas itu log masuk di setiap peranti.', 'First time, create an account. After that, log in on each device.')), el('div', { className: 'wrap', style: 'margin-top:12px' }, !sentTo && btn(L('Buat akaun', 'Create account'), () => login(true), 'btn', { 'data-k': 'daftar' }), btn(L('Log masuk', 'Log in'), () => login(), sentTo ? 'btn' : 'btn ghost', { 'data-k': 'masuk' }))] : p('muted', L('Sync belum disambung. Sekarang data disimpan dalam pelayar ini sahaja.', 'Sync is not connected. For now your data is saved in this browser only.'))),
+    card('', el('h2', {}, L('Salinan data', 'Data backup')), p('muted', lastBackup() ? L(`Salinan terakhir: ${dm(lastBackup())} ${lastBackup().slice(0, 4)}.`, `Last backup: ${dm(lastBackup())} ${lastBackup().slice(0, 4)}.`) : L('Belum ada salinan dimuat turun dari pelayar ini.', 'No backup downloaded from this browser yet.')), el('div', { className: 'wrap', style: 'margin-top:12px' }, btn(L('Muat turun salinan', 'Download backup'), download, 'btn small', { 'data-k': 'muat' }), btn(L('Buka salinan', 'Open backup'), () => file.click(), 'btn small ghost', { 'data-k': 'buka' }), file))),
+    card('', head(L('Baki sebenar', 'Real balances'), btn(L('Isi baki', 'Set balance'), setBalance, 'btn small', { 'data-k': 'baki2' })), p('muted', L('Baki dari app bank yang kau pernah isi. Yang terbaru dipakai dalam kiraan.', 'Balances you entered from your bank app. The latest one is used in the calculations.')), recs.length ? el('ul', { className: 'list' }, recs.map(r => el('li', {}, el('span', { className: 'grow' }, el('span', {}, [r.simpanan != null && L(`Simpanan ${rm(r.simpanan)}`, `Savings ${rm(r.simpanan)}`), r.kunci != null && L(`Kunci ${rm(r.kunci)}`, `Locked ${rm(r.kunci)}`)].filter(Boolean).join(', ')), el('span', { className: 'muted' }, dm(r.date))),
+      btn(L('Padam', 'Delete'), () => commit(() => { S.recs = S.recs.filter(x => x.at !== r.at || x.date !== r.date); }, L('Rekod baki dipadam.', 'Balance record deleted.')), 'text', { 'data-del': '', 'aria-label': L(`Padam baki ${dm(r.date)}`, `Delete balance ${dm(r.date)}`) })))) : null),
+    noticeCard(), p('muted credit', L('Gambar: micheile henderson, Mockuuups dan Joshua Kettle, dari Unsplash. Fon: Outfit.', 'Photos: micheile henderson, Mockuuups and Joshua Kettle, from Unsplash. Font: Outfit.')));
 }
 
 /* ---------- Sync ---------- */
 let syncErr = '', syncAt = 0, busy = false;
-const syncSay = () => busy ? 'Sedang sync…' : syncErr || (syncAt ? 'Semua dah sync.' : 'Belum sync lagi.');
+const syncSay = () => busy ? L('Sedang sync…', 'Syncing…') : syncErr || (syncAt ? L('Semua dah sync.', 'Everything is synced.') : L('Belum sync lagi.', 'Not synced yet.'));
 async function sync() {
   if (!syncOn() || !auth || busy) return;
   busy = true;
-  for (const b of document.querySelectorAll('[data-k^=sync]')) { b.ariaBusy = 'true'; b.textContent = 'Sedang sync…'; }
+  for (const b of document.querySelectorAll('[data-k^=sync]')) { b.ariaBusy = 'true'; b.textContent = L('Sedang sync…', 'Syncing…'); }
   try {
     const r = await syncOnce();
     syncErr = ''; syncAt = Date.now();
     if (r.plan) return location.reload();
     if (r.changed) { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(CKEY, JSON.stringify(C)); }
-  } catch (e) { syncErr = !auth ? 'Sesi dah tamat. Log masuk semula.' : navigator.onLine && e.status ? `Sync gagal. ${e.status >= 500 ? 'Pelayan ada masalah.' : e.message}` : 'Tak dapat sambung. Data disimpan di peranti ini dan akan sync nanti.'; }
+  } catch (e) { syncErr = !auth ? L('Sesi dah tamat. Log masuk semula.', 'Your session has ended. Log in again.') : navigator.onLine && e.status ? L(`Sync gagal. ${e.status >= 500 ? 'Pelayan ada masalah.' : e.message}`, `Sync failed. ${e.status >= 500 ? 'The server has a problem.' : mesej(e.message)}`) : L('Tak dapat sambung. Data disimpan di peranti ini dan akan sync nanti.', 'Could not connect. Your data is saved on this device and will sync later.'); }
   finally { busy = false; if (!$('dlg').open) render(); }
 }
 let sentTo = '';   // email yang menunggu pengesahan
 function login(create = false) {
-  const fields = [{ id: 'email', label: 'Email', type: 'email', auto: 'username' }, { id: 'pass', label: 'Kata laluan', type: 'password', auto: 'current-password' }];
-  const form = make => ask({ title: make ? 'Buat akaun' : 'Log masuk', ok: make ? 'Buat akaun' : 'Log masuk', fields, go: async v => {
-    if (make && v.pass.length < 10) return { pass: 'Guna sekurang-kurangnya 10 aksara.' };
+  const fields = [{ id: 'email', label: 'Email', type: 'email', auto: 'username' }, { id: 'pass', label: L('Kata laluan', 'Password'), type: 'password', auto: 'current-password' }];
+  const form = make => ask({ title: make ? L('Buat akaun', 'Create account') : L('Log masuk', 'Log in'), ok: make ? L('Buat akaun', 'Create account') : L('Log masuk', 'Log in'), fields, go: async v => {
+    if (make && v.pass.length < 10) return { pass: L('Guna sekurang-kurangnya 10 aksara.', 'Use at least 10 characters.') };
     try {
-      if (!await (make ? signUp : signIn)(v.email, v.pass)) { sentTo = v.email; shut(); render(); return void toast('Semak email kau untuk sahkan akaun.'); }
+      if (!await (make ? signUp : signIn)(v.email, v.pass)) { sentTo = v.email; shut(); render(); return void toast(L('Semak email kau untuk sahkan akaun.', 'Check your email to confirm the account.')); }
       sentTo = ''; shut(); render(); sync();
-    } catch (e) { return { pass: !e.status ? navigator.onLine && !(e instanceof TypeError) ? e.message : 'Tak dapat sambung. Semak internet dan cuba lagi.' : e.code === 'email_not_confirmed' ? 'Buka email kau dan tekan pautan pengesahan dulu.' : e.code === 'email_address_not_authorized' ? 'Guna email yang sama dengan akaun Supabase kau.' : e.code === 'signup_disabled' ? 'Pendaftaran dah ditutup.' : e.code === 'weak_password' ? 'Kata laluan terlalu mudah. Guna yang lebih panjang.': e.status === 400 && !make ? 'Email atau kata laluan tak betul.' : e.status === 429 ? 'Terlalu banyak cubaan. Tunggu beberapa minit.' : e.status >= 500 ? 'Pelayan ada masalah. Cuba lagi sekejap lagi.' : e.message }; }
-  }, after: btn(make ? 'Dah ada akaun' : 'Buat akaun baru', () => form(!make), 'text') });
+    } catch (e) { return { pass: !e.status ? navigator.onLine && !(e instanceof TypeError) ? mesej(e.message) : L('Tak dapat sambung. Semak internet dan cuba lagi.', 'Could not connect. Check your internet and try again.') : e.code === 'email_not_confirmed' ? L('Buka email kau dan tekan pautan pengesahan dulu.', 'Open your email and tap the confirmation link first.') : e.code === 'email_address_not_authorized' ? L('Guna email yang sama dengan akaun Supabase kau.', 'Use the same email as your Supabase account.') : e.code === 'signup_disabled' ? L('Pendaftaran dah ditutup.', 'Sign-ups are closed.') : e.code === 'weak_password' ? L('Kata laluan terlalu mudah. Guna yang lebih panjang.', 'That password is too easy. Use a longer one.'): e.status === 400 && !make ? L('Email atau kata laluan tak betul.', 'Wrong email or password.') : e.status === 429 ? L('Terlalu banyak cubaan. Tunggu beberapa minit.', 'Too many attempts. Wait a few minutes.') : e.status >= 500 ? L('Pelayan ada masalah. Cuba lagi sekejap lagi.', 'The server has a problem. Try again in a moment.') : mesej(e.message) }; }
+  }, after: btn(make ? L('Dah ada akaun', 'I have an account') : L('Buat akaun baru', 'Create a new account'), () => form(!make), 'text') });
   form(create);
 }
 
@@ -537,20 +544,22 @@ function login(create = false) {
 let shownPage;
 const focusKey = k => { const n = k && [...document.querySelectorAll('[data-k]')].find(x => x.dataset.k === k); if (n) n.focus({ preventScroll: true }); return !!n && document.activeElement === n; };
 function render() {
-  const t = today(), k = page(), was = document.activeElement, key = was?.dataset?.k, inside = $('main').contains(was), dels = () => [...$('main').querySelectorAll('[aria-label^=Padam], [aria-label^=Buang]')], at = dels().indexOf(was);
+  const t = today(), k = page(), was = document.activeElement, key = was?.dataset?.k, inside = $('main').contains(was), dels = () => [...$('main').querySelectorAll('[data-del]')], at = dels().indexOf(was);
   if (PLAN.none) {
     $('nav').hidden = $('top').hidden = true;
-    return $('main').replaceChildren(el('section', { className: 'login' }, el('h1', {}, 'Simpan sikit-sikit,', el('span', {}, 'lama-lama penuh.')), p('', syncOn() ? auth ? syncSay() : 'Log masuk untuk buka plan kau.' : 'Tiada plan di peranti ini.'), syncOn() && !auth && btn('Log masuk', () => login()), photo('tabung', 'penuh', 1400, 800)));
+    document.title = L('Plan simpanan', 'Savings plan');
+    $('main').replaceChildren(el('section', { className: 'login' }, el('h1', {}, L('Simpan sikit-sikit,', 'Save bit by bit,'), el('span', {}, L('lama-lama penuh.', 'watch it fill up.'))), p('', syncOn() ? auth ? syncSay() : L('Log masuk untuk buka plan kau.', 'Log in to open your plan.') : L('Tiada plan di peranti ini.', 'There is no plan on this device.')), syncOn() && !auth && btn(L('Log masuk', 'Log in'), () => login(), 'btn', { 'data-k': 'masuk' }), langTabs(), photo('tabung', 'penuh', 1400, 800)));
+    return void focusKey(key);
   }
   const item = (x, n, cls) => el('a', { href: '#' + x, className: cls, 'aria-current': x === k ? 'page' : null, 'data-k': 'nav-' + x }, icon(x), el('span', {}, n));
-  $('nav').replaceChildren(item('utama', 'Utama'), item('belanja', 'Belanja'), btn([icon('tambah'), el('span', {}, 'Catat belanja')], () => logSpend(), 'tambah', { 'data-k': 'catat-nav' }), item('bil', 'Bil'), item('tabung', 'Tabung'), item('cabaran', 'Cabaran', 'lebar'), item('data', 'Data', 'lebar'));
+  $('nav').replaceChildren(item('utama', L('Utama', 'Home')), item('belanja', L('Belanja', 'Spending')), btn([icon('tambah'), el('span', {}, L('Catat belanja', 'Log spending'))], () => logSpend(), 'tambah', { 'data-k': 'catat-nav' }), item('bil', L('Bil', 'Bills')), item('tabung', L('Tabung', 'Jars')), item('cabaran', L('Cabaran', 'Challenges'), 'lebar'), item('data', 'Data', 'lebar'));
   const h = new Date().getHours(), d = dayNow(t), sub = k === 'cabaran' || k === 'data';
-  $('top').replaceChildren(...[sub && el('a', { href: '#utama', className: 'icon bulatan', 'aria-label': 'Balik ke Utama', 'data-k': 'balik' }, icon('kiri')),
-    el('div', { className: 'grow' }, el('h1', { id: 'title', tabIndex: -1 }, k === 'utama' ? 'Selamat ' + (h < 12 ? 'pagi' : h < 14 ? 'tengah hari' : h < 19 ? 'petang' : 'malam') : PAGES[k][0]), k === 'utama' && p('muted', `${dayName(d)}, ${+d.slice(8)} ${BULAN[+d.slice(5, 7) - 1]}`)),
-    k === 'utama' && iconBtn('kalendar', 'Pilih hari dalam kalendar', () => pickDay(), 'bulatan'),
-    k !== 'data' && el('a', { href: '#data', className: 'icon bulatan', 'aria-label': 'Data dan akaun', 'data-k': 'data' }, icon('data'))].filter(Boolean));
+  $('top').replaceChildren(...[sub && el('a', { href: '#utama', className: 'icon bulatan', 'aria-label': L('Balik ke Utama', 'Back to Home'), 'data-k': 'balik' }, icon('kiri')),
+    el('div', { className: 'grow' }, el('h1', { id: 'title', tabIndex: -1 }, k === 'utama' ? L('Selamat ' + (h < 12 ? 'pagi' : h < 14 ? 'tengah hari' : h < 19 ? 'petang' : 'malam'), 'Good ' + (h < 12 ? 'morning' : h < 19 ? 'afternoon' : 'evening')) : PAGES[k][0]()), k === 'utama' && p('muted', `${dayName(d)}, ${+d.slice(8)} ${BULAN[+d.slice(5, 7) - 1]}`)),
+    k === 'utama' && iconBtn('kalendar', L('Pilih hari dalam kalendar', 'Pick a day in the calendar'), () => pickDay(), 'bulatan'),
+    k !== 'data' && el('a', { href: '#data', className: 'icon bulatan', 'aria-label': L('Data dan akaun', 'Data and account'), 'data-k': 'data' }, icon('data'))].filter(Boolean));
   for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = getComputedStyle($('top')).backgroundColor;
-  document.title = k === 'utama' ? 'Plan simpanan' : `${PAGES[k][0]}, Plan simpanan`;
+  document.title = k === 'utama' ? L('Plan simpanan', 'Savings plan') : L(`${PAGES[k][0]()}, Plan simpanan`, `${PAGES[k][0]()}, Savings plan`);
   const folds = [...$('main').querySelectorAll('details.fold[open]')].map(d => d.dataset.f);
   const old = Gerak.before();
   $('main').replaceChildren(PAGES[k][1](t));

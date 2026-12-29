@@ -1,6 +1,5 @@
 'use strict';
 // Graf dan kalendar.
-const BULAN = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 const sunday = d => addDays(d, -DAYS.indexOf(dayName(d)));
 const inPlan = d => d < PLAN.first ? PLAN.first : d > END ? END : d;
 // Bulan pertama dibuang kalau harinya dah nampak dalam baris pertama bulan berikutnya.
@@ -42,7 +41,7 @@ function monthGrid(t, m, { sel, pick, past, week }) {
   const cell = d => {
     const bills = BILLS.filter(b => b.d === d), owe = bills.some(b => !S.paid[b.id]), c = sum(daySpends(d)), z = isZero(d);
     const cls = [d === t && 'now', d === sel && 'sel', d.slice(0, 7) !== m && 'luar', bills.length && (owe ? d < t ? 'lewat' : 'bil' : 'lunas')].filter(Boolean).join(' ');
-    const say = [dayName(d) + ', ' + dm(d), z ? 'tak belanja' : c ? 'belanja ' + rm(c) : d <= t && 'tiada catatan', ...bills.map(b => `bil ${b.n} ${rm(b.c)}${S.paid[b.id] ? ' dah bayar' : ''}`)].filter(Boolean).join(', ');
+    const say = [dayName(d) + ', ' + dm(d), z ? L('tak belanja', 'no spending') : c ? L('belanja ', 'spent ') + rm(c) : d <= t && L('tiada catatan', 'nothing logged'), ...bills.map(b => L(`bil ${b.n} ${rm(b.c)}${S.paid[b.id] ? ' dah bayar' : ''}`, `bill ${b.n} ${rm(b.c)}${S.paid[b.id] ? ' paid' : ''}`))].filter(Boolean).join(', ');
     const text = z ? 'RM0' : !c ? '' : c < 10000 ? (c / 100).toFixed(2) : Math.round(c / 100).toLocaleString('en-US');
     return el('td', {}, el('button', { type: 'button', className: cls, disabled: !open(d), 'data-k': 'hari' + d, tabIndex: -1, 'aria-label': say, 'aria-current': d === t ? 'date' : null, 'aria-pressed': sel ? String(d === sel) : null, onclick: () => pick(d) },
       el('b', {}, +d.slice(8)), el('span', {}, text)));
@@ -52,8 +51,8 @@ function monthGrid(t, m, { sel, pick, past, week }) {
     const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], at = e.target.dataset?.k?.slice(4);
     if (!n || !at) return;
     e.preventDefault(); table.querySelector(`[data-k="hari${addDays(at, n)}"]:enabled`)?.focus();
-  } }, el('caption', { className: 'vh' }, `${BULAN[+m.slice(5) - 1]} ${m.slice(0, 4)}. Guna anak panah untuk ke hari lain.`),
-    el('thead', {}, el('tr', {}, ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'].map(x => el('th', { scope: 'col' }, x)))), el('tbody', {}, rows));
+  } }, el('caption', { className: 'vh' }, `${BULAN[+m.slice(5) - 1]} ${m.slice(0, 4)}. ${L('Guna anak panah untuk ke hari lain.', 'Use the arrow keys to move between days.')}`),
+    el('thead', {}, el('tr', {}, L(['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'], ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).map(x => el('th', { scope: 'col' }, x)))), el('tbody', {}, rows));
   // Satu hentian Tab untuk seluruh kalendar.
   const stop = ['.sel', '.now', ''].map(c => table.querySelector(`button${c}:enabled`)).find(Boolean);
   if (stop) stop.tabIndex = 0;
@@ -83,7 +82,7 @@ function renderTable(t) {
   const dates = [...new Set([PLAN.first, ...PLAN.tx.map(x => x.d), ...PLAN.weeks.map(w => w.s), END])].sort();
   const row = (tag, ...c) => el('tr', {}, ...c.map(v => el(tag, tag === 'th' ? { scope: 'col' } : {}, v)));
   $('table').replaceChildren(
-    el('thead', {}, row('th', 'Tarikh', 'Simpanan plan', 'Simpanan sebenar', 'Kunci plan', 'Kunci sebenar')),
+    el('thead', {}, row('th', ...L(['Tarikh', 'Simpanan plan', 'Simpanan sebenar', 'Kunci plan', 'Kunci sebenar'], ['Date', 'Savings plan', 'Savings actual', 'Locked plan', 'Locked actual']))),
     el('tbody', {}, ...dates.map(d => {
       const p = planned(d), r = d <= t ? balances(d) : null;
       return row('td', dm(d), rm(p.simpanan), r ? rm(r.simpanan) : '', rm(p.kunci), r ? rm(r.kunci) : '');

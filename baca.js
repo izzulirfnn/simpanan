@@ -15,10 +15,10 @@ function readNotice(raw) {
   try { s = decodeURIComponent(s); } catch { s = s.replace(/%20/g, ' '); }   // MacroDroid boleh hantar teks yang belum dikod
   if (!/\s/.test(s) && s.includes('+')) s = s.replace(/\+/g, ' ');
   s = s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
-  if (!s) return { no: 'Notifikasi itu kosong.' };
-  if (/\b(tac|otp|secure ?tac)\b|one[- ]time|kod (pengesahan|keselamatan)|verification code|do not share|jangan kongsi/i.test(s)) return { no: 'Itu kod keselamatan bank, bukan belanja. Teksnya tak dibaca.' };
+  if (!s) return { no: L('Notifikasi itu kosong.', 'That notification is empty.') };
+  if (/\b(tac|otp|secure ?tac)\b|one[- ]time|kod (pengesahan|keselamatan)|verification code|do not share|jangan kongsi/i.test(s)) return { no: L('Itu kod keselamatan bank, bukan belanja. Teksnya tak dibaca.', 'That is a bank security code, not spending. The text was not read.') };
   const text = tutupNombor(s);
-  if (/\b(failed|declined|unsuccessful|rejected|not successful|gagal|ditolak|tidak berjaya|tak berjaya)\b/i.test(s)) return { no: 'Transaksi itu gagal, jadi tak perlu dicatat.' };
+  if (/\b(failed|declined|unsuccessful|rejected|not successful|gagal|ditolak|tidak berjaya|tak berjaya)\b/i.test(s)) return { no: L('Transaksi itu gagal, jadi tak perlu dicatat.', 'That transaction failed, so there is nothing to log.') };
   // Ambil jumlah pertama yang bukan baki, had atau caj.
   const re = new RegExp(`(?:\\b(?:RM|MYR)\\s*(${WANG})(?![.,]?\\d))|(?:(?<![\\d.,])(${WANG})\\s*(?:RM|MYR)\\b)`, 'gi');
   let hit;
@@ -27,7 +27,7 @@ function readNotice(raw) {
     if (!c || c > MAX || /\b(balance|baki|available|limit|had|fee|caj|points?)\b[^.;,]*$/i.test(pre)) continue;
     hit = { c, end: m.index + m[0].length }; break;
   }
-  if (!hit) return { no: 'Tak jumpa jumlah RM dalam notifikasi itu.', text };
+  if (!hit) return { no: L('Tak jumpa jumlah RM dalam notifikasi itu.', 'No RM amount found in that notification.'), text };
   const inn = /\b(credited|dikreditkan|refund(ed)?|bayaran balik|cashback)\b/i.test(s) || /\b(received|terima|diterima|menerima)\b.{0,60}\b(from|dari|daripada)\b/i.test(s);
   // Nama kedai: selepas "at", "to", "di", "kepada" dan sebagainya, sampai perkataan sambungan atau tanda baca.
   let n = '';

@@ -167,6 +167,7 @@ dialog form > [type=submit] { position: sticky; bottom: calc(16px + env(safe-are
 #nostore { background: var(--warn); color: var(--bad); padding: 16px; text-align: center; }
 
 /* Skrin masuk */
+.card h2 + .mod { margin-top: 12px; } .login .mod { background: rgb(255 255 255 / .14); }
 .login { background: var(--hero); color: #fff; border-radius: 28px; padding: 40px 24px 24px; max-width: 460px; min-height: min(720px, calc(100dvh - 32px)); margin: 16px auto; display: flex; flex-direction: column; gap: 16px; --focus: #fff; --btn: #fff; --btn-ink: #174458; overflow: hidden; } .login h1 { font-size: 40px; line-height: 44px; } .login h1 span { display: block; color: var(--hero-2); } .login .btn { min-height: 56px; order: 3; } .login .photo { flex: 1; min-height: 160px; height: 0; width: 100%; border-radius: 20px; }
 
 /* Gerakan: hanya jawapan kepada tekanan. */
