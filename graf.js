@@ -1,5 +1,5 @@
 'use strict';
-// Kalendar bulan. Ia juga graf: petak diisi ikut baki hari itu, jadi garis atas petak ialah garis baki.
+// Graf dan kalendar.
 const BULAN = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 const sunday = d => addDays(d, -DAYS.indexOf(dayName(d)));
 const inPlan = d => d < PLAN.first ? PLAN.first : d > END ? END : d;
@@ -35,25 +35,20 @@ function levels(t) {
     return { simpanan: next[diff(from, d)] ?? plan.simpanan, kunci: plan.kunci, plan, real: false };
   };
 }
-// mode: belanja, simpanan atau kunci. pick(hari) dipanggil bila petak ditekan. past: hari depan ditutup.
-function monthGrid(t, m, { mode = 'belanja', sel, pick, past, week }) {
-  const start = m + '-01', end = addDays(addDays(start, 31).slice(0, 7) + '-01', -1), first = sunday(start), rows = [];
+// Kalendar bulan untuk pilih satu hari. past: hari depan ditutup. week: minggu yang digariskan.
+function monthGrid(t, m, { sel, pick, past, week }) {
+  const start = m + '-01', end = addDays(addDays(start, 31).slice(0, 7) + '-01', -1), rows = [];
   const open = d => d >= PLAN.first && d <= END && (!past || d <= t);
-  const lv = mode !== 'belanja' && levels(t);
-  let max = LOW;
-  if (lv) for (let d = PLAN.first; d <= END; d = addDays(d, 1)) { const x = lv(d); max = Math.max(max, x[mode], x.plan[mode]); }
-  const high = v => `${Math.max(0, v) / max * 100}%`;
   const cell = d => {
-    const bills = BILLS.filter(b => b.d === d), owe = bills.some(b => !S.paid[b.id]), c = sum(daySpends(d)), z = isZero(d), x = lv && open(d) && lv(d), low = x && mode === 'simpanan' && x.simpanan < LOW;
-    const cls = [d === t && 'now', d === sel && 'sel', d.slice(0, 7) !== m && 'luar', x && (x.real ? 'real' : 'next'), low && 'low', bills.length && (owe ? d < t ? 'lewat' : 'bil' : 'lunas')].filter(Boolean).join(' ');
-    const say = [dayName(d) + ', ' + dm(d), x ? `${x.real ? 'baki' : mode === 'kunci' ? 'plan' : 'jangkaan'} ${rm(x[mode])}${low ? ', bawah had' : ''}` : z ? 'tak belanja' : c ? 'belanja ' + rm(c) : d <= t && 'tiada catatan', ...bills.map(b => `bil ${b.n} ${rm(b.c)}${S.paid[b.id] ? ' dah bayar' : ''}`)].filter(Boolean).join(', ');
-    const text = x ? Math.round(x[mode] / 100).toLocaleString('en-US') : z ? 'RM0' : !c ? '' : c < 10000 ? (c / 100).toFixed(2) : Math.round(c / 100).toLocaleString('en-US');
+    const bills = BILLS.filter(b => b.d === d), owe = bills.some(b => !S.paid[b.id]), c = sum(daySpends(d)), z = isZero(d);
+    const cls = [d === t && 'now', d === sel && 'sel', d.slice(0, 7) !== m && 'luar', bills.length && (owe ? d < t ? 'lewat' : 'bil' : 'lunas')].filter(Boolean).join(' ');
+    const say = [dayName(d) + ', ' + dm(d), z ? 'tak belanja' : c ? 'belanja ' + rm(c) : d <= t && 'tiada catatan', ...bills.map(b => `bil ${b.n} ${rm(b.c)}${S.paid[b.id] ? ' dah bayar' : ''}`)].filter(Boolean).join(', ');
+    const text = z ? 'RM0' : !c ? '' : c < 10000 ? (c / 100).toFixed(2) : Math.round(c / 100).toLocaleString('en-US');
     return el('td', {}, el('button', { type: 'button', className: cls, disabled: !open(d), 'data-k': 'hari' + d, tabIndex: -1, 'aria-label': say, 'aria-current': d === t ? 'date' : null, 'aria-pressed': sel ? String(d === sel) : null, onclick: () => pick(d) },
-      x && el('i', { className: 'aras-petak' }, el('i', { className: 'isi', style: 'height:' + high(x[mode]) }), mode === 'simpanan' && el('i', { className: 'had', style: 'bottom:' + high(LOW) }), el('i', { className: 'plan', style: 'bottom:' + high(x.plan[mode]) })),
       el('b', {}, +d.slice(8)), el('span', {}, text)));
   };
-  for (let r = first; r <= end; r = addDays(r, 7)) rows.push(el('tr', { className: r === week ? 'minggu' : '' }, Array.from({ length: 7 }, (_, i) => cell(addDays(r, i)))));
-  const table = el('table', { className: 'cal' + (lv ? ' aras' : ''), onkeydown: e => {
+  for (let r = sunday(start); r <= end; r = addDays(r, 7)) rows.push(el('tr', { className: r === week ? 'minggu' : '' }, Array.from({ length: 7 }, (_, i) => cell(addDays(r, i)))));
+  const table = el('table', { className: 'cal', onkeydown: e => {
     const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], at = e.target.dataset?.k?.slice(4);
     if (!n || !at) return;
     e.preventDefault(); table.querySelector(`[data-k="hari${addDays(at, n)}"]:enabled`)?.focus();
@@ -63,6 +58,26 @@ function monthGrid(t, m, { mode = 'belanja', sel, pick, past, week }) {
   const stop = ['.sel', '.now', ''].map(c => table.querySelector(`button${c}:enabled`)).find(Boolean);
   if (stop) stop.tabIndex = 0;
   return table;
+}
+// Donat: bahagian setiap jenis belanja, jumlah di tengah. Angka penuh ada dalam senarai di bawahnya.
+function donut(cats, mid) {
+  const s = svg('svg', { viewBox: '0 0 200 200', 'aria-hidden': 'true' }), ring = (o, cls) => svg('circle', { cx: 100, cy: 100, r: 82, pathLength: 100, class: cls, ...o });
+  s.append(ring({}, 'kosong'));
+  let at = 0;
+  for (const x of cats) {
+    const part = x.part * 100, gap = cats.length > 1 ? 1.2 : 0;
+    s.append(ring({ 'stroke-dasharray': `${Math.max(.6, part - gap)} 100`, 'stroke-dashoffset': -at, 'data-k': x.k, style: `stroke:var(--k-${x.k})` }, ''));
+    at += part;
+  }
+  return el('div', { className: 'donat' }, s, el('div', { className: 'tengah' }, mid));
+}
+// Bar mingguan. items: {k, label, v, say, tip, cls, off}. Satu bar dipilih dan nilainya ditulis di atasnya.
+function bars(items, sel, { limit, pick, label }) {
+  const max = Math.max(limit || 0, ...items.map(x => x.v), 1) * 1.05, high = v => `${Math.max(0, v) / max * 100}%`;
+  return el('div', { className: 'bar', role: 'group', 'aria-label': label, style: `--n:${items.length}` },
+    limit != null && el('div', { className: 'had', 'aria-hidden': 'true' }, el('i', { style: 'bottom:' + high(limit) })),
+    items.map((x, i) => el('button', { type: 'button', className: [x.cls, i === 0 && 'mula', i === items.length - 1 && 'akhir'].filter(Boolean).join(' '), disabled: x.off, 'aria-pressed': String(x.k === sel), 'aria-label': x.say, 'data-k': 'bar' + x.k, onclick: () => pick(x.k) },
+      el('span', { className: 'tiang' }, el('i', { style: 'height:' + high(x.v) }), x.k === sel && el('em', { style: 'bottom:' + high(x.v) }, x.tip)), el('span', { className: 'nama' }, x.label))));
 }
 function renderTable(t) {
   const dates = [...new Set([PLAN.first, ...PLAN.tx.map(x => x.d), ...PLAN.weeks.map(w => w.s), END])].sort();

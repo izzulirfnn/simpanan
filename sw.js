@@ -1,7 +1,7 @@
 'use strict';
 // Simpan fail app supaya boleh dibuka tanpa internet. Data pengguna tak disimpan di sini.
 const BEKAS = 'simpanan-app';
-const ASAS = ['./', 'app.webmanifest', 'gambar/utama.jpg', 'gambar/tabung.jpg', 'gambar/belanja.jpg', 'gambar/cabaran.jpg', 'gambar/ayam-192.png', 'fon/BigShoulders-Bold.ttf', 'fon/WorkSans-Regular.ttf', 'fon/WorkSans-Bold.ttf'];
+const ASAS = ['./', 'app.webmanifest', 'gambar/tabung.jpg', 'gambar/ayam-192.png', 'fon/Outfit-Regular.ttf', 'fon/Outfit-Bold.ttf'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(BEKAS);
   const html = await (await fetch('./', { cache: 'reload' })).text();
