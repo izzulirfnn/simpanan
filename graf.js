@@ -58,14 +58,17 @@ function monthGrid(t, m, { sel, pick, past, week }) {
   if (stop) stop.tabIndex = 0;
   return table;
 }
-// Donat: bahagian setiap jenis belanja, jumlah di tengah. Angka penuh ada dalam senarai di bawahnya.
-function donut(cats, mid) {
+// Donat: bahagian bajet yang dah diguna, dipecah ikut jenis. Trek kosong ialah baki. Lebih bajet: gelang penuh.
+// Jumlah minggu yang tiada catatan satu-satu dilukis sebagai satu bahagian tanpa jenis.
+function donut(cats, spent, budget, mid) {
+  const full = Math.max(spent, budget, 1), rest = spent - sum(cats);
+  cats = [...cats, ...(rest > 0 ? [{ k: 'jumlah', c: rest }] : [])].map(x => ({ ...x, part: x.c / full }));
   const s = svg('svg', { viewBox: '0 0 200 200', 'aria-hidden': 'true' }), ring = (o, cls) => svg('circle', { cx: 100, cy: 100, r: 82, pathLength: 100, class: cls, ...o });
   s.append(ring({}, 'kosong'));
   let at = 0;
   for (const x of cats) {
     const part = x.part * 100, gap = cats.length > 1 ? 1.2 : 0;
-    s.append(ring({ 'stroke-dasharray': `${Math.max(.6, part - gap)} 100`, 'stroke-dashoffset': -at, 'data-k': x.k, style: `stroke:var(--k-${x.k})` }, ''));
+    s.append(ring({ 'stroke-dasharray': `${Math.max(.6, part - gap)} 100`, 'stroke-dashoffset': -at, 'data-k': x.k, style: `stroke:var(--k-${x.k}, var(--ink-2))` }, ''));
     at += part;
   }
   return el('div', { className: 'donat' }, s, el('div', { className: 'tengah' }, mid));
@@ -78,13 +81,14 @@ function bars(items, sel, { limit, pick, label }) {
     items.map((x, i) => el('button', { type: 'button', className: [x.cls, i === 0 && 'mula', i === items.length - 1 && 'akhir'].filter(Boolean).join(' '), disabled: x.off, 'aria-pressed': String(x.k === sel), 'aria-label': x.say, 'data-k': 'bar' + x.k, onclick: () => pick(x.k) },
       el('span', { className: 'tiang' }, el('i', { style: 'height:' + high(x.v) }), x.k === sel && el('em', { style: 'bottom:' + high(x.v) }, x.tip)), el('span', { className: 'nama' }, x.label))));
 }
-function renderTable(t) {
+// Satu akaun sahaja: k ialah 'simpanan' atau 'kunci'.
+function renderTable(t, k) {
   const dates = [...new Set([PLAN.first, ...PLAN.tx.map(x => x.d), ...PLAN.weeks.map(w => w.s), END])].sort();
   const row = (tag, ...c) => el('tr', {}, ...c.map(v => el(tag, tag === 'th' ? { scope: 'col' } : {}, v)));
   $('table').replaceChildren(
-    el('thead', {}, row('th', ...L(['Tarikh', 'Simpanan plan', 'Simpanan sebenar', 'Kunci plan', 'Kunci sebenar'], ['Date', 'Savings plan', 'Savings actual', 'Locked plan', 'Locked actual']))),
+    el('thead', {}, row('th', ...L(['Tarikh', 'Plan', 'Sebenar'], ['Date', 'Plan', 'Actual']))),
     el('tbody', {}, ...dates.map(d => {
       const p = planned(d), r = d <= t ? balances(d) : null;
-      return row('td', dm(d), rm(p.simpanan), r ? rm(r.simpanan) : '', rm(p.kunci), r ? rm(r.kunci) : '');
+      return row('td', dm(d), rm(p[k]), r ? rm(r[k]) : '');
     })));
 }

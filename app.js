@@ -352,7 +352,8 @@ const accountNote = (k, t) => {
 };
 function accounts(t) {
   const b = balances(t), one = (k, n, ic) => el('a', { href: '#belanja/' + k, className: 'card akaun', 'data-k': 'akaun-' + k }, el('span', { className: 'bulat' }, icon(ic)), el('span', {}, n), el('b', {}, rm(b[k])));
-  return el('section', { className: 'c5' }, head(L('Akaun', 'Accounts'), el('span', { className: 'muted' }, L(`Semua ${rm(b.belanja + b.simpanan + b.kunci)}`, `Total ${rm(b.belanja + b.simpanan + b.kunci)}`))), el('div', { className: 'dua' }, one('simpanan', L('Simpanan', 'Savings'), 'dompet'), one('kunci', L('Kunci', 'Locked'), 'kunci')));
+  return el('section', { className: 'c5' }, head(L('Akaun', 'Accounts'), el('span', { className: 'muted' }, L(`Semua ${rm(b.belanja + b.simpanan + b.kunci)}`, `Total ${rm(b.belanja + b.simpanan + b.kunci)}`))), el('div', { className: 'dua' }, one('simpanan', L('Simpanan', 'Savings'), 'dompet'), one('kunci', L('Kunci', 'Locked'), 'kunci')),
+    b.belanja > 0 && p('muted nota', L(`Semua termasuk baki belanja minggu ini, ${rm(b.belanja)}.`, `Total includes ${rm(b.belanja)} left to spend this week.`)));
 }
 const part = (cls, title, more, body) => el('section', { className: cls }, head(title, more), el('div', { className: 'card' }, body));
 const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x.k), el('span', { className: 'grow' }, el('span', {}, nota(x) || CATS[x.k]), (x.n || when) && el('span', { className: 'muted' }, [x.n && CATS[x.k], when].filter(Boolean).join(', '))), el('span', { className: 'amt' }, rm(x.c)), del);
@@ -380,14 +381,14 @@ function viewBalance(t, k) {
   const items = around(i, W.length - 1).map(z => { const y = at(z), lo = k === 'simpanan' && y[k] < LOW; return { k: z.d, label: dm(z.d), v: y[k], tip: rm(y[k]), cls: [!y.real && 'depan', lo && 'rendah'].filter(Boolean).join(' '), say: L(`Minggu ${weekName(z)}: ${rm(y[k])} pada ${dm(y.d)}${lo ? ', bawah had' : ''}`, `Week ${weekName(z)}: ${rm(y[k])} on ${dm(y.d)}${lo ? ', below the limit' : ''}`) }; });
   return el('div', { className: 'grid' }, segs(k), el('div', { className: 'grid two' },
     card('', el('div', { className: 'row' }, el('div', {}, el('h2', { className: 'label' }, L(`${name} hari ini`, `${name} today`)), money(b[k], 'total')), btn(L('Isi baki', 'Set balance'), setBalance, 'btn small ghost', { 'data-k': 'baki' })), p('muted', accountNote(k, t)),
-      fold('jadual', L('Semua baki dalam jadual', 'All balances in a table'), el('div', { className: 'scroll', tabIndex: 0, role: 'region', 'aria-label': L('Jadual baki plan dan sebenar', 'Table of planned and actual balances') }, el('table', { id: 'table' })))),
+      fold('jadual', L('Semua baki dalam jadual', 'All balances in a table'), el('div', { className: 'scroll', tabIndex: 0, role: 'region', 'aria-label': L(`Jadual baki ${name}, plan dan sebenar`, `Table of ${name} balances, planned and actual`) }, el('table', { id: 'table' })))),
     card('', el('div', { className: 'row' }, el('h2', {}, k === 'kunci' ? L('Setiap minggu', 'Every week') : L('Paling rendah setiap minggu', 'Lowest point each week')), el('div', { className: 'row rapat' }, iconBtn('kiri', L('Minggu sebelum', 'Previous week'), () => pick(W[i - 1].d), '', { disabled: !i }), iconBtn('kanan', L('Minggu selepas', 'Next week'), () => pick(W[i + 1].d), '', { disabled: i === W.length - 1 }))),
       bars(items, w.d, { limit: k === 'simpanan' ? LOW : null, pick, label: L(`Baki ${name} mengikut minggu`, `${name} balance by week`) }),
       el('div', { className: 'baki row' }, el('span', {}, `${kind}, ${dm(x.d)}`), el('span', { className: 'right' }, el('b', { className: low ? 'bad' : '' }, rm(x[k])), x.real && x[k] !== x.plan[k] && el('span', { className: 'muted' }, `Plan ${rm(x.plan[k])}`))),
       el('div', { className: 'petunjuk' }, [['real', L('Sebenar', 'Actual')], ['next', k === 'kunci' ? L('Ikut plan', 'As planned') : L('Jangkaan', 'Forecast')], k === 'simpanan' && ['had', L('Bawah had', 'Below limit')], k === 'simpanan' && ['garis', L('Had ', 'Limit ') + rm(LOW)]].filter(Boolean).map(([c, n]) => el('span', {}, el('i', { className: 'p-' + c }), n))))));
 }
 function viewSpend(t) {
-  if (['simpanan', 'kunci'].includes(weekAt())) return viewBalance(t, weekAt());
+  if (subTab()) return viewBalance(t, subTab());
   const W = PLAN.weeks, w = W.find(x => x.d === weekAt() && x.d <= t) || currentWeek(t) || W[t > END ? W.length - 1 : 0], i = W.indexOf(w), prev = W[i - 1];
   const list = weekSpends(w), spent = S.weeks[w.d] || 0, cats = byCat(list), left = w.b - spent, empty = daysOf(w).filter(isZero).length, days = [...new Set(list.map(x => x.b ? 'b' : x.d))];
   const go = d => { location.hash = 'belanja/' + d; }, last = W.filter(x => x.d <= t).length - 1;
@@ -396,7 +397,8 @@ function viewSpend(t) {
   return el('div', { className: 'grid' }, segs(''), el('div', { className: 'grid two' },
     el('div', { className: 'grid' },
       card('', el('div', { className: 'row' }, iconBtn('kiri', L('Minggu sebelum', 'Previous week'), () => go(prev.d), '', { disabled: !i }), el('div', { className: 'pusat' }, el('h2', {}, L(`Minggu ${i + 1} dari ${W.length}`, `Week ${i + 1} of ${W.length}`)), p('muted', weekName(w))), iconBtn('kanan', L('Minggu selepas', 'Next week'), () => go(W[i + 1].d), '', { disabled: i === W.length - 1 || W[i + 1].d > t })),
-        donut(cats, [money(spent, spent >= 1000000 ? 'panjang' : ''), p('muted', L(`daripada ${rm(w.b)}`, `of ${rm(w.b)}`))]),
+        donut(cats, spent, w.b, [money(spent, spent >= 1000000 ? 'panjang' : ''), p('muted', L(`daripada ${rm(w.b)}`, `of ${rm(w.b)}`)), left < 0 && p('bad', L(`Lebih ${rm(-left)}`, `${rm(-left)} over`))].filter(Boolean)),
+        cats.length > 0 && p('muted', L('Peratus daripada jumlah belanja', 'Share of total spending')),
         cats.length > 0 && el('ul', { className: 'lagenda', 'aria-label': L('Belanja ikut jenis', 'Spending by type') }, cats.map(x => el('li', {}, el('i', { style: `background:var(--k-${x.k})` }), el('span', { className: 'grow' }, CATS[x.k]), el('span', { className: 'muted' }, Math.round(x.part * 100) + '%'), el('b', {}, rm(x.c))))),
         el('div', { className: 'wrap gap' }, w.d <= t && btn(L('Catat belanja', 'Log spending'), () => logSpend(w === currentWeek(t) ? undefined : w.s < t ? w.s : t), 'btn', { 'data-k': 'catat2' }), !list.length && w.d <= t && btn(logged(w) ? L('Ubah jumlah', 'Change total') : L('Isi jumlah sahaja', 'Enter total only'), () => setTotal(w), 'btn ghost', { 'data-k': 'jumlah' }))),
       card(left < 0 ? 'coral tip' : 'tip', el('span', { className: 'bulat', style: left < 0 ? '--w:var(--bad)' : null }, icon(left < 0 ? 'amaran' : 'daun')), el('div', {},
@@ -455,12 +457,17 @@ function jarNow(id, part) {
   return s;
 }
 
+// Cabaran "Catat setiap hari": hari lepas yang belum dicatat masih boleh diisi, jadi tunjuk harinya, bukan kata kalah.
+const missedDays = (w, t) => daysOf(w).filter(d => d < t && !C.zero[d] && !daySpends(d).length);
+const missedCard = days => [p('', L('Masih boleh disambung. Catat belanja pada hari yang tertinggal:', 'You can still catch up. Log spending for the days you missed:')),
+  el('ul', { className: 'list' }, days.map(d => el('li', {}, el('span', { className: 'grow' }, `${dayName(d)}, ${dm(d)}`), btn(L('Catat', 'Log'), () => logSpend(d), 'btn small ghost', { 'data-k': 'isi' + d, 'aria-label': L(`Catat belanja ${dayName(d)}, ${dm(d)}`, `Log spending for ${dayName(d)}, ${dm(d)}`) })))),
+  p('muted', L('Hari tanpa belanja hanya boleh ditanda pada hari itu sendiri.', 'A no-spend day can only be marked on the day itself.'))];
 function viewDuels(t) {
-  const w = currentWeek(t), d = w && t >= PLAN.first && C.duels[w.d], r = d && duel(w, d, t), all = pelekat(t), old = PLAN.weeks.filter(x => x.s < t && C.duels[x.d]).reverse(), ws = weekStreak(t), ls = logStreak(t);
+  const w = currentWeek(t), d = w && t >= PLAN.first && C.duels[w.d], r = d && duel(w, d, t), missed = d === 'catat' ? missedDays(w, t) : [], all = pelekat(t), old = PLAN.weeks.filter(x => x.s < t && C.duels[x.d]).reverse(), ws = weekStreak(t), ls = logStreak(t);
   const won = all.filter(b => b.done), left = all.filter(b => !b.done), stick = l => el('ul', { className: 'stickers' }, l.map(b => el('li', { className: b.done ? '' : 'locked' }, sticker(b.id), el('h3', {}, b.n), !b.done && p('muted', b.how))));
   return el('div', { className: 'grid two' }, el('div', { className: 'grid' },
     w && t >= PLAN.first ? card('', el('h2', {}, d ? DUELS[d].n : L('Pilih cabaran minggu ini', "Pick this week's challenge")), p('muted', d ? DUELS[d].how : L(`Untuk ${weekName(w)}. Satu sahaja.`, `For ${weekName(w)}. Only one.`)),
-      d ? [track(r.now / r.goal, ''), p('', { menang: L('Menang! ', 'You won! '), kalah: L('Tak dapat minggu ini. Cuba lagi hari Ahad. ', 'Not this week. Try again on Sunday. '), jalan: '' }[r.state], r.money ? L(`${rm(r.now)} daripada ${rm(r.goal)}`, `${rm(r.now)} of ${rm(r.goal)}`) : L(`${r.now} daripada ${r.goal}`, `${r.now} of ${r.goal}`)), btn(L('Tukar cabaran', 'Change challenge'), () => commit(() => { delete C.duels[w.d]; }, L('Cabaran dibuang.', 'Challenge removed.')), 'text', { 'data-k': 'tukar' })]
+      d ? [track(r.now / r.goal, ''), p('', { menang: L('Menang! ', 'You won! '), kalah: L('Tak dapat minggu ini. Cuba lagi hari Ahad. ', 'Not this week. Try again on Sunday. '), jalan: '' }[missed.length ? 'jalan' : r.state], r.money ? L(`${rm(r.now)} daripada ${rm(r.goal)}`, `${rm(r.now)} of ${rm(r.goal)}`) : L(`${r.now} daripada ${r.goal}`, `${r.now} of ${r.goal}`)), missed.length > 0 && missedCard(missed), btn(L('Tukar cabaran', 'Change challenge'), () => commit(() => { delete C.duels[w.d]; }, L('Cabaran dibuang.', 'Challenge removed.')), 'text', { 'data-k': 'tukar' })]
         : el('div', { className: 'duels' }, Object.entries(DUELS).map(([k, x]) => btn([el('b', {}, x.n), p('muted', x.how)], () => commit(() => { C.duels[w.d] = k; }, L('Cabaran bermula.', 'Challenge started.')), '', { 'data-k': 'duel' + k })))) : card('', el('h2', {}, L('Tiada cabaran sekarang', 'No challenge right now')), p('muted', t > END ? L('Plan dah tamat.', 'The plan has ended.') : L(`Cabaran pertama bermula ${dm(PLAN.first)}.`, `The first challenge starts on ${dm(PLAN.first)}.`))),
     card('stats', el('div', {}, el('p', { className: 'num' }, String(ws)), p('muted', L('minggu berturut bawah bajet', 'weeks in a row under budget'))), el('div', {}, el('p', { className: 'num' }, String(ls)), p('muted', L('hari berturut mencatat', 'days in a row logged')))),
     old.length > 0 && card('lipat', fold('lepas', L('Cabaran lepas', 'Past challenges'), el('ul', { className: 'list' }, old.map(x => el('li', {}, el('span', { className: 'grow' }, el('span', {}, DUELS[C.duels[x.d]].n), el('span', { className: 'muted' }, weekName(x))), el('b', {}, duel(x, C.duels[x.d], t).state === 'menang' ? L('Menang', 'Won') : L('Tak dapat', 'Missed')))))))),
@@ -541,7 +548,9 @@ function login(create = false) {
 }
 
 /* ---------- Paparan ---------- */
-let shownPage;
+let shownPage, shownTab;
+// Sub-tab dalam Belanja: 'simpanan', 'kunci', atau kosong untuk belanja (termasuk bila satu minggu dipilih).
+const subTab = () => ['simpanan', 'kunci'].includes(weekAt()) ? weekAt() : '';
 const focusKey = k => { const n = k && [...document.querySelectorAll('[data-k]')].find(x => x.dataset.k === k); if (n) n.focus({ preventScroll: true }); return !!n && document.activeElement === n; };
 function render() {
   const t = today(), k = page(), was = document.activeElement, key = was?.dataset?.k, inside = $('main').contains(was), dels = () => [...$('main').querySelectorAll('[data-del]')], at = dels().indexOf(was);
@@ -564,17 +573,18 @@ function render() {
   const old = Gerak.before();
   $('main').replaceChildren(PAGES[k][1](t));
   if (shownPage === k) [...$('main').querySelectorAll('details.fold')].forEach(d => { d.open = folds.includes(d.dataset.f); });
-  shownPage = k;
-  if ($('table')) renderTable(t);
+  shownPage = k; shownTab = subTab();
+  if ($('table')) renderTable(t, subTab());
   if (just) { [...$('main').querySelectorAll('[data-k]')].find(x => x.dataset.k === just)?.closest('td, li')?.classList.add('just'); just = null; }
   Gerak.after(old);
   if (key || inside) focusKey(key) || (at >= 0 && (dels()[at] || dels()[at - 1])?.focus({ preventScroll: true })) || document.activeElement !== document.body || $('title').focus({ preventScroll: true });
 }
 addEventListener('hashchange', () => {
-  const same = shownPage === page();
+  const same = shownPage === page(), sameTab = shownTab === subTab();
   if ($('dlg').open) shut();
   render();
   if (!same) { scrollTo(0, 0); $('title')?.focus({ preventScroll: true }); }
+  else if (!sameTab) scrollTo(0, 0);   // fokus kekal pada tab yang ditekan
   fromLink();
 });
 addEventListener('storage', e => { if (e.key === KEY || e.key === CKEY) { S = load(); C = cleanC(readJSON(CKEY)) || emptyC(); if (!$('dlg').open) render(); } });
