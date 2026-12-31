@@ -228,9 +228,18 @@ function cabut(u, id, t) {
 }
 // Berapa kurang tabung ini berbanding plan sebelum hari cut. Biasanya ada dua hari kelonggaran selepas setiap Ahad.
 function behind(id, t, cut = addDays(t, -1)) {
-  const r = activeTrip(id, t); if (!r) return 0;
+  const r = activeTrip(id, t); return r ? Math.max(0, patut(id, r, cut) - saved(id)) : 0;
+}
+// Jumlah yang patut ada dalam tabung sebelum hari cut, ikut plan yang disimpan.
+function patut(id, r, cut) {
   let due = r.m;
   for (const v of Object.values(C.ubah)) if (v.t === 'simpan' && v.g === id) for (let d = v.d; d <= v.to && d < cut; d = addDays(d, 7)) if (d >= r.d) due += v.c;
   if (r.l) due += lebihan(r.d, r.to, C.goals[id].by < cut ? C.goals[id].by : cut);
-  return Math.max(0, due - saved(id));
+  return due;
+}
+// Berapa kurang pada tarikh trip kalau plan yang disimpan diikut. Sama dengan "Kurang" dalam skrin trip semasa ia disimpan.
+function kurangTrip(id, t) {
+  const r = activeTrip(id, t), g = C.goals[id]; if (!r) return null;
+  const extra = Math.max(0, saved(id) - patut(id, r, addDays(t, 1)));
+  return Math.max(0, g.c - (patut(id, r, g.by) + extra - behind(id, t)));
 }

@@ -300,7 +300,7 @@ function daySheet(t) {
   if (now && !a) return el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, t > END ? L('Plan dah tamat', 'The plan has ended') : L('Plan belum bermula', 'The plan has not started')), p('', t > END ? L(`Tempoh plan tamat pada ${dm(END)}. Tengok pelekat kau dalam Cabaran.`, `The plan ended on ${dm(END)}. See your stickers in Challenges.`) : L(`Mula catat pada ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`, `Start logging on ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`)));
   if (now) return sheet(L('Boleh belanja hari ini', 'You can spend today'), bigMoney(a.can), p('', a.left < 0 ? L(`Dah terlebih ${rm(-a.left)} daripada bajet minggu ini.`, `${rm(-a.left)} over this week's budget.`)
     : a.over ? L(`Lebih ${rm(a.over)} hari ini. Baki minggu ${rm(a.left)}.`, `${rm(a.over)} over today. ${rm(a.left)} left this week.`) : L(`Tinggal ${rm(a.left)} untuk ${a.days} hari.`, `${rm(a.left)} left for ${many(a.days, 'day')}.`)),
-    track((S.weeks[w.d] || 0) / w.b, L(`Minggu ini ${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)}`, `This week ${rm(S.weeks[w.d] || 0)} of ${rm(w.b)}`)), p('kecil', L(`${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)} minggu ini`, `${rm(S.weeks[w.d] || 0)} of ${rm(w.b)} this week`)));
+    track((S.weeks[w.d] || 0) / w.b, L(`Minggu ini ${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)}`, `This week ${rm(S.weeks[w.d] || 0)} of ${rm(w.b)}`)), p('kecil', L(`${rm(S.weeks[w.d] || 0)} daripada ${rm(w.b)} minggu ini`, `${rm(S.weeks[w.d] || 0)} of ${rm(w.b)} this week`)), a.spent > 0 && p('kecil', L(`Belanja hari ini ${rm(a.spent)} dah ditolak`, `Today's ${rm(a.spent)} is already taken off`)));
   if (d > t) return sheet(L('Bil pada hari itu', 'Bills that day'), bills.length ? bigMoney(sum(bills)) : p('num big kata', L('Tiada', 'None')));
   const only = w && logged(w) && !weekSpends(w).length && !fullZero(w);
   return sheet(L('Dibelanja hari itu', 'Spent that day'), c || isZero(d) ? bigMoney(c) : p('num big kata', only ? L('Tak dipecahkan', 'Not itemised') : L('Belum catat', 'Not logged')),
@@ -358,10 +358,12 @@ const accountNote = (k, t) => {
   return k === 'simpanan' ? heldForBills(t) ? L('Belum kosong sebab ada bil belum dibayar.', 'Not empty yet because a bill is not paid.') : late ? L(`Selepas bil lewat ${rm(b.simpanan - late)}.`, `After late bills ${rm(b.simpanan - late)}.`) : L(`Plan hari ini ${rm(plan.simpanan)}.`, `Plan for today ${rm(plan.simpanan)}.`)
     : waitingSweep(t) ? L('Baki minggu ini belum masuk. Isi belanja dahulu.', "This week's leftover is not in yet. Log your spending first.") : L(`Plan hari ini ${rm(plan.kunci)}.`, `Plan for today ${rm(plan.kunci)}.`);
 };
+// Maksud setiap akaun, dalam satu ayat. Ikut kiraan: elaun masuk Simpanan, bil dan bajet mingguan keluar darinya, baki minggu masuk Kunci.
+const MAKSUD = { '': () => L('Duit guna minggu ini.', 'Money to use this week.'), simpanan: () => L('Untuk bil dan bajet minggu depan.', 'For bills and next week\'s budget.'), kunci: () => L('Duit simpan. Jangan usik.', 'Money you keep. Leave it alone.') };
 function accounts(t) {
-  const b = balances(t), one = (k, n, ic) => el('a', { href: '#belanja/' + k, className: 'card akaun', 'data-k': 'akaun-' + k }, el('span', { className: 'bulat' }, icon(ic)), el('span', {}, n), el('b', {}, rm(b[k])));
+  const b = balances(t), one = (k, n, ic) => el('a', { href: '#belanja/' + k, className: 'card akaun', 'data-k': 'akaun-' + k }, el('span', { className: 'bulat' }, icon(ic)), el('span', {}, n), el('b', {}, rm(b[k])), el('span', {}, MAKSUD[k]()));
   return el('section', { className: 'c5' }, head(L('Akaun', 'Accounts'), el('span', { className: 'muted' }, L(`Semua ${rm(b.belanja + b.simpanan + b.kunci)}`, `Total ${rm(b.belanja + b.simpanan + b.kunci)}`))), el('div', { className: 'dua' }, one('simpanan', L('Simpanan', 'Savings'), 'dompet'), one('kunci', L('Kunci', 'Locked'), 'kunci')),
-    b.belanja > 0 && p('muted nota', L(`Semua termasuk baki belanja minggu ini, ${rm(b.belanja)}.`, `Total includes ${rm(b.belanja)} left to spend this week.`)));
+    p('muted nota', L(`Belanja: duit guna minggu ini, tinggal ${rm(b.belanja)}. Dah dikira dalam Semua.`, `Spending: money to use this week, ${rm(b.belanja)} left. Already counted in the total.`)));
 }
 const part = (cls, title, more, body) => el('section', { className: cls }, head(title, more), el('div', { className: 'card' }, body));
 const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x.k), el('span', { className: 'grow' }, el('span', {}, nota(x) || CATS[x.k]), (x.n || when) && el('span', { className: 'muted' }, [x.n && CATS[x.k], when].filter(Boolean).join(', '))), el('span', { className: 'amt' }, rm(x.c)), del);
@@ -374,6 +376,7 @@ function viewHome(t) {
     part('c7', L('Belanja terkini', 'Recent spending'), link(L('Semua', 'All'), 'belanja', 'text', { 'aria-label': L('Semua belanja', 'All spending') }), last.length ? el('ul', { className: 'list' }, last.map(x => spendRow(x, dayText(x.d, t)))) : p('muted', L('Belum ada belanja dicatat. Tekan Catat untuk mula.', 'Nothing logged yet. Tap Log to start.'))));
 }
 
+const maksud = k => p('muted nota', MAKSUD[k]());
 const segs = k => el('nav', { className: 'mod', 'aria-label': L('Pilih graf', 'Pick a chart') }, [['', L('Belanja', 'Spending')], ['simpanan', L('Simpanan', 'Savings')], ['kunci', L('Kunci', 'Locked')]].map(([x, n]) => link(n, 'belanja' + (x && '/' + x), '', { 'aria-current': x === k ? 'page' : null, 'data-k': 'mod' + (x || 'belanja') })));
 // Enam minggu di sekeliling yang dipilih, supaya setiap bar cukup lebar untuk jari.
 const around = (i, last) => { const a = Math.max(0, Math.min(i - 3, last - 5)); return PLAN.weeks.slice(a, a + 6); };
@@ -387,7 +390,7 @@ function viewBalance(t, k) {
   };
   const pick = d => { balWeek = d; render(); }, x = at(w), low = k === 'simpanan' && x[k] < LOW, kind = x.real ? L('Sebenar', 'Actual') : k === 'kunci' ? 'Plan' : L('Jangkaan', 'Forecast');
   const items = around(i, W.length - 1).map(z => { const y = at(z), lo = k === 'simpanan' && y[k] < LOW; return { k: z.d, label: dm(z.d), v: y[k], tip: rm(y[k]), cls: [!y.real && 'depan', lo && 'rendah'].filter(Boolean).join(' '), say: L(`Minggu ${weekName(z)}: ${rm(y[k])} pada ${dm(y.d)}${lo ? ', bawah had' : ''}`, `Week ${weekName(z)}: ${rm(y[k])} on ${dm(y.d)}${lo ? ', below the limit' : ''}`) }; });
-  return el('div', { className: 'grid' }, segs(k), el('div', { className: 'grid two' },
+  return el('div', { className: 'grid' }, segs(k), maksud(k), el('div', { className: 'grid two' },
     card('', el('div', { className: 'row' }, el('div', {}, el('h2', { className: 'label' }, L(`${name} hari ini`, `${name} today`)), money(b[k], 'total')), btn(L('Isi baki', 'Set balance'), setBalance, 'btn small ghost', { 'data-k': 'baki' })), p('muted', accountNote(k, t)),
       fold('jadual', L('Semua baki dalam jadual', 'All balances in a table'), el('div', { className: 'scroll', tabIndex: 0, role: 'region', 'aria-label': L(`Jadual baki ${name}, plan dan sebenar`, `Table of ${name} balances, planned and actual`) }, el('table', { id: 'table' })))),
     card('', el('div', { className: 'row' }, el('h2', {}, k === 'kunci' ? L('Setiap minggu', 'Every week') : L('Paling rendah setiap minggu', 'Lowest point each week')), el('div', { className: 'row rapat' }, iconBtn('kiri', L('Minggu sebelum', 'Previous week'), () => pick(W[i - 1].d), '', { disabled: !i }), iconBtn('kanan', L('Minggu selepas', 'Next week'), () => pick(W[i + 1].d), '', { disabled: i === W.length - 1 }))),
@@ -402,7 +405,7 @@ function viewSpend(t) {
   const go = d => { location.hash = 'belanja/' + d; }, last = W.filter(x => x.d <= t).length - 1;
   const m = (w.d < PLAN.first ? PLAN.first : w.s).slice(0, 7);
   const items = around(i, Math.max(last, 5)).map(x => ({ k: x.d, label: dm(x.d), v: S.weeks[x.d] || 0, tip: logged(x) ? rm(S.weeks[x.d]) : L('Belum diisi', 'Not filled in'), off: x.d > t && x !== w, cls: (S.weeks[x.d] || 0) > x.b ? 'rendah' : '', say: L(`Minggu ${weekName(x)}: ${logged(x) ? rm(S.weeks[x.d]) : 'belum diisi'}`, `Week ${weekName(x)}: ${logged(x) ? rm(S.weeks[x.d]) : 'not filled in'}`) }));
-  return el('div', { className: 'grid' }, segs(''), el('div', { className: 'grid two' },
+  return el('div', { className: 'grid' }, segs(''), maksud(''), el('div', { className: 'grid two' },
     el('div', { className: 'grid' },
       card('', el('div', { className: 'row' }, iconBtn('kiri', L('Minggu sebelum', 'Previous week'), () => go(prev.d), '', { disabled: !i }), el('div', { className: 'pusat' }, el('h2', {}, L(`Minggu ${i + 1} dari ${W.length}`, `Week ${i + 1} of ${W.length}`)), p('muted', weekName(w))), iconBtn('kanan', L('Minggu selepas', 'Next week'), () => go(W[i + 1].d), '', { disabled: i === W.length - 1 || W[i + 1].d > t })),
         donut(cats, spent, w.b, [money(spent, spent >= 1000000 ? 'panjang' : ''), p('muted', L(`daripada ${rm(w.b)}`, `of ${rm(w.b)}`)), left < 0 && p('bad', L(`Lebih ${rm(-left)}`, `${rm(-left)} over`))].filter(Boolean)),
@@ -441,7 +444,7 @@ function viewJars(t) {
       btn(L('Tabung baru', 'New jar'), () => newGoal(), 'btn gap', { 'data-k': 'tabung-baru' }))),
     ids.length > 0 && el('div', { className: 'jars' }, ids.map(id => {
       const g = C.goals[id], have = saved(id), x = goalPace(id, t);
-      return card('', el('div', { className: 'jar' }, jarNow(id, have / g.c), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', L(`daripada ${rm(g.c)}`, `of ${rm(g.c)}`)),
+      return card('', el('div', { className: 'jar' }, jarNow(id, have / g.c), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', L(`daripada ${rm(g.c)}`, `of ${rm(g.c)}`)), tripStatus(id, t),
         p('', !x.left ? L('Dah cukup.', 'Target reached.') : x.late ? L(`Tarikh dah lepas. Kurang ${rm(x.left)}.`, `The date has passed. ${rm(x.left)} short.`) : x.behind ? L(`Ketinggalan ${rm(x.behind)}. Perlu ${rm(x.week)} seminggu untuk kejar.`, `${rm(x.behind)} behind. You need ${rm(x.week)} a week to catch up.`) : x.plan ? (x.week ? L(`${rm(x.week)} setiap Ahad`, `${rm(x.week)} every Sunday`) + (x.spare ? L(' dan lebihan bajet', ' plus the spare budget') : '') : x.spare ? L('Lebihan bajet setiap minggu', 'The spare budget each week') : L('Tiada simpanan minggu ini', 'Nothing to save this week')) + L(', ikut plan', ', as planned') : x.week ? L(`${rm(x.week)} seminggu sampai ${dm(g.by)}`, `${rm(x.week)} a week until ${dm(g.by)}`) : L(`Kurang ${rm(x.left)}`, `${rm(x.left)} to go`)))),
         el('div', { className: 'wrap acts' }, x.left > 0 && btn(L('Masukkan', 'Add money'), () => moveGoal(id), 'btn small ghost', { 'data-k': 'masuk' + id, 'aria-label': L('Masukkan duit ke ', 'Add money to ') + g.n }), x.behind > 0 && btn(L('Kira semula', 'Work it out again'), () => replan(id), 'btn small ghost', { 'data-k': 'kejar' + id }), fold('lagi' + id, L('Lagi', 'More'), el('div', { className: 'wrap' }, have > 0 && btn(L('Keluarkan', 'Take out'), () => moveGoal(id, true), 'text', { 'data-k': 'keluar' + id, 'aria-label': L('Keluarkan duit dari ', 'Take money out of ') + g.n }), btn(L('Ubah', 'Edit'), () => activeTrip(id, today()) ? tripForm({ id, n: g.n, c: g.c, d: g.by }) : newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': L('Ubah ', 'Edit ') + g.n }), btn(L('Buang', 'Remove'), () => dropGoal(id), 'text', { 'data-del': '', 'aria-label': L('Buang ', 'Remove ') + g.n })))));
     })),
