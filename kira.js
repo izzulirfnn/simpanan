@@ -80,7 +80,7 @@ function load() {
 let S = load();
 
 /* ---------- Plan yang boleh diubah ---------- */
-// u: {had:{t,c}, tamat:{t,d}, 'bajet:tarikhAhad':{t,d,b}, 'item:id':{t,k,n,c,d,ulang?,to?,s?}, 'x:idKejadian':{t,n,c,d,off?,terus?}, 'simpan:...':{t,g,n,c,d,to}}
+// u: {had:{t,c}, tamat:{t,d}, 'bajet:tarikhAhad':{t,d,b}, 'item:id':{t,k,n,c,d,ulang?,to?,s?}, 'x:idKejadian':{t,n,c,d,off?,terus?}, 'simpan:...':{t,g,n,c,d,to}, 'trip:idTabung':{t,g,d,to,b,l,m,lama:[[d,b]]}}
 const addMonths = (d, n) => {
   const m = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + n, y = Math.floor(m / 12), k = String(m % 12 + 1).padStart(2, '0');
   return `${y}-${k}-${String(Math.min(+d.slice(8), new Date(Date.UTC(y, m % 12 + 1, 0)).getUTCDate())).padStart(2, '0')}`;

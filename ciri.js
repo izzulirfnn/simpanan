@@ -16,6 +16,7 @@ const UBAH = {
   item: v => ['bil', 'elaun'].includes(v.k) && isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && (v.to === undefined || isDate(v.to)) && (v.s === undefined || isText(v.s, 80)),
   x: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d),
   simpan: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && isDate(v.to) && isText(v.g, 40),
+  trip: v => isText(v.g, 40) && isDate(v.d) && isDate(v.to) && isAmt(v.b) && isSen(v.m) && Array.isArray(v.lama) && v.lama.length > 0 && v.lama.length < 200 && v.lama.every(x => Array.isArray(x) && isDate(x[0]) && isAmt(x[1])),
 };
 const VALID = {
   spends: v => isDate(v?.d) && isAmt(v.c) && v.k in CATS && isText(v.n, 60) && Number.isFinite(v.at),
@@ -103,8 +104,12 @@ function goalPace(id, t) {
   if (!left || !g.by) return { left };
   const days = diff(t, g.by);
   if (days <= 0) return { left, late: true };
-  const weeks = Math.ceil(days / 7), plan = Object.values(C.ubah || {}).filter(v => v.t === 'simpan' && v.g === id && v.to >= t).sort((a, b) => a.d < b.d ? -1 : 1)[0];
-  if (plan) return { left, weeks, week: plan.c, plan: true };   // tabung trip: ikut jumlah yang dah dipilih dalam plan
+  const weeks = Math.ceil(days / 7), trip = typeof activeTrip === 'function' && activeTrip(id, t), late = trip ? behind(id, t) : 0;
+  if (trip && !late) {   // tabung trip: ikut jumlah yang dah dipilih dalam plan
+    const next = Object.values(C.ubah).filter(v => v.t === 'simpan' && v.g === id && v.to >= t).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+    return { left, weeks, week: next ? next.c : 0, plan: true, spare: !!trip.l && lebihan(trip.d, trip.to) > 0 };
+  }
+  if (trip) return { left, weeks, week: Math.ceil(left / weeks), behind: late };
   return { left, weeks, week: Math.ceil(left / weeks) };
 }
 

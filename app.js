@@ -18,7 +18,7 @@ function svg(tag, attrs, text) {
 }
 // Ikon garis yang dilukis untuk app ini. Setiap satu menamakan benda yang ia buka.
 const ICONS = {
-  kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', tutup: 'M6 6l12 12M18 6L6 18', tambah: 'M12 5v14M5 12h14', cek: 'M5 13l5 5L19 7',
+  kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', tutup: 'M6 6l12 12M18 6L6 18', tambah: 'M12 5v14M5 12h14', tolak: 'M5 12h14', cek: 'M5 13l5 5L19 7',
   utama: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z', belanja: 'M5 20v-7M12 20V4M19 20v-11', bil: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   tabung: 'M8 4h8v3H8zM8 7c-2 1-3 3-3 5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6c0-2-1-4-3-5M5 14h14', cabaran: 'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8',
   ubah: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', data: 'M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c0-4 3-6 7-6s7 2 7 6', kalendar: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', dompet: 'M4 7h15v12H4zM4 7l11-3v3M19 11h-4a2 2 0 0 0 0 4h4', kunci: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
@@ -233,7 +233,7 @@ function moveGoal(id, out) {
     } });
 }
 function dropGoal(id) {
-  commit(() => { for (const a in C.adds) if (C.adds[a].g === id) delete C.adds[a]; delete C.goals[id]; stopTrip(C.ubah, id, today()); }, L('Tabung dibuang. Duitnya kekal dalam Kunci.', 'Jar removed. The money stays in Locked.'));
+  commit(() => { for (const a in C.adds) if (C.adds[a].g === id) delete C.adds[a]; delete C.goals[id]; cabut(C.ubah, id, today()); }, L('Tabung dibuang. Duitnya kekal dalam Kunci.', 'Jar removed. The money stays in Locked.'));
 }
 function newWant() {
   const t = today();
@@ -437,8 +437,8 @@ function viewJars(t) {
     ids.length > 0 && el('div', { className: 'jars' }, ids.map(id => {
       const g = C.goals[id], have = saved(id), x = goalPace(id, t);
       return card('', el('div', { className: 'jar' }, jarNow(id, have / g.c), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', L(`daripada ${rm(g.c)}`, `of ${rm(g.c)}`)),
-        p('', !x.left ? L('Dah cukup.', 'Target reached.') : x.late ? L(`Tarikh dah lepas. Kurang ${rm(x.left)}.`, `The date has passed. ${rm(x.left)} short.`) : x.plan ? L(`${rm(x.week)} setiap Ahad, ikut plan`, `${rm(x.week)} every Sunday, as planned`) : x.week ? L(`${rm(x.week)} seminggu sampai ${dm(g.by)}`, `${rm(x.week)} a week until ${dm(g.by)}`) : L(`Kurang ${rm(x.left)}`, `${rm(x.left)} to go`)))),
-        el('div', { className: 'wrap acts' }, x.left > 0 && btn(L('Masukkan', 'Add money'), () => moveGoal(id), 'btn small ghost', { 'data-k': 'masuk' + id, 'aria-label': L('Masukkan duit ke ', 'Add money to ') + g.n }), fold('lagi' + id, L('Lagi', 'More'), el('div', { className: 'wrap' }, have > 0 && btn(L('Keluarkan', 'Take out'), () => moveGoal(id, true), 'text', { 'data-k': 'keluar' + id, 'aria-label': L('Keluarkan duit dari ', 'Take money out of ') + g.n }), btn(L('Ubah', 'Edit'), () => newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': L('Ubah ', 'Edit ') + g.n }), btn(L('Buang', 'Remove'), () => dropGoal(id), 'text', { 'data-del': '', 'aria-label': L('Buang ', 'Remove ') + g.n })))));
+        p('', !x.left ? L('Dah cukup.', 'Target reached.') : x.late ? L(`Tarikh dah lepas. Kurang ${rm(x.left)}.`, `The date has passed. ${rm(x.left)} short.`) : x.behind ? L(`Ketinggalan ${rm(x.behind)}. Perlu ${rm(x.week)} seminggu untuk kejar.`, `${rm(x.behind)} behind. You need ${rm(x.week)} a week to catch up.`) : x.plan ? (x.week ? L(`${rm(x.week)} setiap Ahad`, `${rm(x.week)} every Sunday`) + (x.spare ? L(' dan lebihan bajet', ' plus the spare budget') : '') : x.spare ? L('Lebihan bajet setiap minggu', 'The spare budget each week') : L('Tiada simpanan minggu ini', 'Nothing to save this week')) + L(', ikut plan', ', as planned') : x.week ? L(`${rm(x.week)} seminggu sampai ${dm(g.by)}`, `${rm(x.week)} a week until ${dm(g.by)}`) : L(`Kurang ${rm(x.left)}`, `${rm(x.left)} to go`)))),
+        el('div', { className: 'wrap acts' }, x.left > 0 && btn(L('Masukkan', 'Add money'), () => moveGoal(id), 'btn small ghost', { 'data-k': 'masuk' + id, 'aria-label': L('Masukkan duit ke ', 'Add money to ') + g.n }), x.behind > 0 && btn(L('Kira semula', 'Work it out again'), () => replan(id), 'btn small ghost', { 'data-k': 'kejar' + id }), fold('lagi' + id, L('Lagi', 'More'), el('div', { className: 'wrap' }, have > 0 && btn(L('Keluarkan', 'Take out'), () => moveGoal(id, true), 'text', { 'data-k': 'keluar' + id, 'aria-label': L('Keluarkan duit dari ', 'Take money out of ') + g.n }), btn(L('Ubah', 'Edit'), () => activeTrip(id, today()) ? tripForm({ id, n: g.n, c: g.c, d: g.by }) : newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': L('Ubah ', 'Edit ') + g.n }), btn(L('Buang', 'Remove'), () => dropGoal(id), 'text', { 'data-del': '', 'aria-label': L('Buang ', 'Remove ') + g.n })))));
     })),
     card('', head(L('Fikir dulu sebelum beli', 'Think before you buy'), btn(L('Tambah', 'Add'), newWant, 'text', { 'data-k': 'nak' })), p('muted', L('Letak barang di sini, tunggu beberapa hari, kemudian putuskan.', 'Put an item here, wait a few days, then decide.')),
       notSpent() > 0 && p('', el('b', {}, rm(notSpent())), L(' tak jadi dibelanja setakat ini.', ' not spent so far.')),
