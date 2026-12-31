@@ -53,7 +53,7 @@ function extendForm(u0, d, next, ok) {
     fields: rows.map((r, i) => ({ id: 'r' + i, label: r.k === 'bil' ? r.n : L(`${r.n} (duit masuk)`, `${r.n} (income)`), type: 'rm', optional: true, zero: true, value: r.same ? berapa(r.c) : '', hint: r.same ? L(`Setiap ${+r.day.slice(8)} hb`, `Day ${+r.day.slice(8)} of each month`) : L(`Jumlahnya berubah setiap bulan, terakhir ${rm(r.c)}. Kosong bermaksud dah habis.`, `The amount changed each month, last ${rm(r.c)}. Empty means it is finished.`) })),
     go: v => { extend(u, d, rows.map((r, i) => ({ ...r, c: v['r' + i] }))); next(u); } });
 }
-const longerForm = () => ask({ title: L('Sambung plan', 'Extend the plan'), ok: L('Seterusnya', 'Next'), note: L(`Plan sekarang tamat ${tahun(END)}.`, `Your plan ends on ${tahun(END)}.`), fields: [{ id: 'd', label: L('Sambung sampai', 'Extend until'), type: 'date', min: addDays(END, 1), maxDate: addDays(ASAL.end, 1000) }],
+const longerForm = () => ask({ title: L('Sambung plan', 'Extend the plan'), ok: L('Seterusnya', 'Next'), note: L(`Plan sekarang tamat ${tahun(END)}.`, `Your plan ends on ${tahun(END)}.`), fields: [{ id: 'd', label: L('Sambung sampai', 'Extend until'), type: 'date', min: addDays(END, 1), maxDate: addDays(today(), 1000) }],
   go: v => extendForm(C.ubah, v.d, u => confirmPlan(L('Sambung plan', 'Extend the plan'), [L(`Plan bersambung sampai ${tahun(satOf(v.d))}.`, `The plan continues until ${tahun(satOf(v.d))}.`)], w => { for (const k in w) delete w[k]; Object.assign(w, u); }, L('Plan disambung.', 'Plan extended.')), L('Tengok kesan', 'See the effect')) });
 const resetForm = () => confirmPlan(L('Pulihkan plan asal', 'Restore the original plan'), [L('Bajet, bil, duit masuk dan had yang diubah balik kepada asal mulai hari ini. Trip dibatalkan juga. Bil yang dah dibayar, minggu lepas dan tabung tak disentuh.', 'Changed budget, bills, income and limit go back to the original from today. Trips are cancelled too. Paid bills, past weeks and jars are not touched.')], u => resetPlan(u, today()), L('Plan asal dipulihkan.', 'Original plan restored.'));
 
@@ -176,10 +176,55 @@ function tripDue(t) {
   }).filter(Boolean);
 }
 
+/* ---------- Dapat duit ---------- */
+const masukAll = () => Object.entries(C.ubah).filter(([, v]) => v.t === 'masuk').sort((a, b) => b[1].at - a[1].at);
+function dapatDuit(v = {}) {
+  ask({ title: L('Dapat duit', 'Money in'), ok: L('Tengok cadangan', 'See the suggestion'), fields: [
+    { id: 'c', label: L('Berapa kau dapat', 'How much you got'), type: 'rm', huge: true, value: v.c && berapa(v.c) },
+    { id: 'm', label: L('Minyak dan kos lain', 'Petrol and other costs'), type: 'rm', optional: true, zero: true, value: v.m && berapa(v.m), hint: L('Ditolak dulu. Kosongkan kalau tiada.', 'Taken off first. Leave empty if none.') },
+    { id: 'n', label: L('Dari mana', 'Where from'), type: 'text', max: 60, value: v.n || masukAll()[0]?.[1].n || 'Grab' }],
+  go: x => {
+    const m = x.m || 0;
+    if (m >= x.c) return { m: L('Kos mesti kurang daripada duit yang kau dapat.', 'Costs must be less than what you got.') };
+    const w = { n: x.n, c: x.c, m }; bahagiKe(w, bahagi(x.c - m, today()));
+  } });
+}
+// Satu cadangan dengan sebabnya. Jumlah hanya boleh diubah selepas tekan Ubah jumlah.
+function bahagiKe(v, x) {
+  const t = today(), net = v.c - v.m, late = overdue(t), depan = mingguTambah(t) !== weekOf(t), sama = ['simpanan', 'kunci'].some(a => { const y = anchor(a, t); return !y.first && y.date === t; });
+  const tabung = keTabung(x), row = (n, c, why) => c > 0 && el('li', {}, el('span', { className: 'grow' }, el('span', {}, n), el('span', { className: 'muted' }, why)), el('b', { className: 'amt' }, rm(c)));
+  const kenapa = late.sum ? L(`Untuk bil lewat ${rm(late.sum)} dan had ${rm(LOW)}`, `For ${rm(late.sum)} of late bills and your ${rm(LOW)} limit`) : L(`Supaya cukup sampai had ${rm(LOW)}`, `To keep it at your ${rm(LOW)} limit`);
+  open(el('div', { className: 'pop' }, dialogHead(L(`Bahagikan ${rm(net)}`, `Split ${rm(net)}`)),
+    el('ul', { className: 'list' }, row(L('Simpanan', 'Savings'), x.s, kenapa), x.trips.map(y => row(L(`Kunci, untuk ${C.goals[y.id].n}`, `Locked, for ${C.goals[y.id].n}`), y.c, L('Tampung yang ketinggalan', 'To catch up'))),
+      tabung > 0 && row(L(`Kunci, untuk ${C.goals[x.g].n}`, `Locked, for ${C.goals[x.g].n}`), tabung, tabung < x.k ? L('Tabung ini jadi penuh', 'This fills the jar') : L('Masuk tabung ini', 'Goes into this jar')),
+      row(L('Kunci', 'Locked'), x.k - tabung, L('Simpan terus', 'Saved for good')), row(L('Belanja', 'Spending'), x.b, depan ? L('Tambah bajet minggu depan, mulai esok', "Added to next week's budget, from tomorrow") : L('Tambah bajet minggu ini', "Added to this week's budget"))),
+    v.m > 0 && p('muted', L(`Kos ${rm(v.m)} dah ditolak. Jangan catat lagi dalam Belanja.`, `${rm(v.m)} of costs is already taken off. Don't log it again as spending.`)),
+    sama && p('muted', L('Kau dah isi baki hari ini. Kalau duit ni dah termasuk, tak perlu simpan lagi.', 'You already set a balance today. If it includes this money, no need to save it again.')),
+    p('', L('Pindahkan di bank ikut jumlah ini, kemudian tekan Simpan.', 'Move the money in your bank to match, then tap Save.')),
+    btn(L('Simpan', 'Save'), () => { shut(); commit(() => terima(v, x, t), L(`${rm(v.c)} dicatat.`, `${rm(v.c)} recorded.`)); }, 'btn', { 'data-k': 'masuk-simpan' }),
+    btn(L('Ubah jumlah', 'Change the amounts'), () => ubahBahagi(v, x), 'btn ghost', { 'data-k': 'masuk-ubah' })));
+}
+function ubahBahagi(v, x) {
+  const net = v.c - v.m, tabung = Object.keys(C.goals).filter(g => kurangTabung(g) > 0), f = (id, label, c) => ({ id, label, type: 'rm', optional: true, zero: true, value: berapa(c) });
+  ask({ title: L('Ubah jumlah', 'Change the amounts'), note: L(`Jumlah ${rm(net)}. Yang selebihnya masuk Kunci.`, `Total ${rm(net)}. Whatever is left goes to Locked.`), ok: L('Tengok semula', 'Review'), fields: [
+    f('s', L('Simpanan', 'Savings'), x.s), ...x.trips.map((y, i) => f('t' + i, L(`Trip ${C.goals[y.id].n}`, `${C.goals[y.id].n} trip`), y.c)), mingguTambah(today()) && f('b', L('Belanja', 'Spending'), x.b),
+    tabung.length && { id: 'g', label: L('Bahagian Kunci masuk mana', 'Where the Locked part goes'), type: 'chips', optional: true, value: x.g || '', options: [['', L('Kunci sahaja', 'Just Locked')], ...tabung.map(g => [g, C.goals[g].n])] }].filter(Boolean),
+  go: y => {
+    const s = y.s || 0, b = y.b || 0, trips = x.trips.map((z, i) => ({ id: z.id, c: y['t' + i] || 0 })), k = net - s - b - sum(trips);
+    if (k < 0) return { [mingguTambah(today()) ? 'b' : 's']: L(`Lebih ${rm(-k)}. Kurangkan salah satu.`, `${rm(-k)} too much. Lower one of them.`) };
+    bahagiKe(v, { s, b, trips, k, g: y.g || '' });
+  } });
+}
+function masukList() {
+  const l = masukAll().slice(0, 10); if (!l.length) return null;
+  return fold('dah-dapat', L('Duit yang dah dapat', 'Money already in'), el('ul', { className: 'list' }, l.map(([k, v]) => el('li', {}, el('span', { className: 'grow' }, el('span', {}, v.n), el('span', { className: 'muted' }, tahun(v.d))), el('span', { className: 'amt' }, rm(v.c)),
+    btn(L('Buang', 'Remove'), () => commit(() => buangMasuk(k.slice(6)), L(`${v.n} dibuang.`, `${v.n} removed.`)), 'text', { 'data-k': 'buang-' + k, 'aria-label': L(`Buang ${v.n} ${tahun(v.d)}`, `Remove ${v.n} ${tahun(v.d)}`) })))));
+}
+
 /* ---------- Halaman ---------- */
 function viewPlan(t) {
   const u = C.ubah, from = nextSunday(t), now = budgetAt(t < PLAN.first ? PLAN.first : t), rows = semua(u).filter(x => x.d <= END), trips = tripsNow(t);
-  const later = PLAN.weeks.filter((w, i, a) => i && w.d >= from && w.b !== a[i - 1].b), holds = trips.find(g => { const r = activeTrip(g, t); return r.d <= from && from <= r.to && r.b <= budgetAt(from); });
+  const later = PLAN.weeks.filter((w, i, a) => i && w.d >= from && bajetAsas(w) !== bajetAsas(a[i - 1])), holds = trips.find(g => { const r = activeTrip(g, t); return r.d <= from && from <= r.to && r.b <= budgetAt(from); });
   // Satu baris untuk setiap siri: yang seterusnya sahaja, supaya senarai kekal pendek.
   const list = k => {
     const seen = new Map();
@@ -199,13 +244,13 @@ function viewPlan(t) {
   return el('div', { className: 'grid two' }, el('div', { className: 'grid' }, trips.map(tripCard),
     trips.length ? btn(L('Rancang trip lain', 'Plan another trip'), () => tripForm(), 'btn ghost', { 'data-k': 'trip' }) :
       el('section', { className: 'hero penuh' }, el('h2', {}, L('Ada trip atau benda besar?', 'A trip or something big?')), p('gap2', L('Isi kos dan tarikh. App kira berapa boleh belanja dan simpan setiap minggu.', 'Enter the cost and date. The app works out what you can spend and save each week.')), btn(L('Rancang trip', 'Plan a trip'), () => tripForm(), 'btn', { 'data-k': 'trip' })),
-    card('', head(L('Bajet seminggu', 'Weekly budget'), change(holds ? () => replan(holds) : budgetForm, 'u-bajet', L('Ubah bajet seminggu', 'Change weekly budget'))), money(now), later.slice(0, 2).map(w => p('muted', L(`${rm(w.b)} mulai ${tahun(w.d)}`, `${rm(w.b)} from ${tahun(w.d)}`))), holds && p('muted', L(`Bajet ini ikut trip ${C.goals[holds].n}.`, `This budget follows your ${C.goals[holds].n} trip.`)))),
+    card('', head(L('Bajet seminggu', 'Weekly budget'), change(holds ? () => replan(holds) : budgetForm, 'u-bajet', L('Ubah bajet seminggu', 'Change weekly budget'))), money(now), later.slice(0, 2).map(w => p('muted', L(`${rm(bajetAsas(w))} mulai ${tahun(w.d)}`, `${rm(bajetAsas(w))} from ${tahun(w.d)}`))), holds && p('muted', L(`Bajet ini ikut trip ${C.goals[holds].n}.`, `This budget follows your ${C.goals[holds].n} trip.`)))),
   el('div', { className: 'grid' },
     card('', head(L('Bil', 'Bills'), btn(L('Tambah', 'Add'), () => txForm('bil'), 'btn small ghost', { 'data-k': 't-bil', 'aria-label': L('Tambah bil', 'Add a bill') })), list('bil')),
-    card('', head(L('Duit masuk', 'Income'), btn(L('Tambah', 'Add'), () => txForm('elaun'), 'btn small ghost', { 'data-k': 't-masuk', 'aria-label': L('Tambah duit masuk', 'Add income') })), list('elaun')),
+    card('', head(L('Duit masuk', 'Income'), btn(L('Tambah', 'Add'), () => txForm('elaun'), 'btn small ghost', { 'data-k': 't-masuk', 'aria-label': L('Tambah duit masuk', 'Add income') })), list('elaun'), masukList()),
     card('lipat', fold('tetapan', L('Tetapan lain', 'Other settings'), el('ul', { className: 'list' },
       line(L('Had amaran Simpanan', 'Savings warning limit'), rm(LOW), btn(L('Ubah', 'Change'), limitForm, 'text', { 'data-k': 'u-had', 'aria-label': L('Ubah had amaran', 'Change the warning limit') })),
-      line(L('Plan sampai', 'Plan runs until'), tahun(END), btn(L('Sambung', 'Extend'), longerForm, 'text', { 'data-k': 'u-tamat', 'aria-label': L('Sambung plan', 'Extend the plan') })),
-      Object.keys(u).length > 0 && line(L('Plan asal', 'Original plan'), L('Masih disimpan', 'Still saved'), btn(L('Pulihkan', 'Restore'), resetForm, 'text', { 'data-k': 'u-asal', 'aria-label': L('Pulihkan plan asal', 'Restore the original plan') }))))),
+      line(L('Plan bersambung sendiri', 'The plan extends itself'), L(`Sekarang sampai ${tahun(END)}`, `Now until ${tahun(END)}`), btn(L('Sambung', 'Extend'), longerForm, 'text', { 'data-k': 'u-tamat', 'aria-label': L('Sambung plan', 'Extend the plan') })),
+      t <= ASAL.end && Object.values(u).some(v => !['salin', 'tamat', 'masuk'].includes(v.t)) && line(L('Plan asal', 'Original plan'), L('Masih disimpan', 'Still saved'), btn(L('Pulihkan', 'Restore'), resetForm, 'text', { 'data-k': 'u-asal', 'aria-label': L('Pulihkan plan asal', 'Restore the original plan') }))))),
     t >= END && card('', p('muted', L('Plan dah tamat. Selepas sambung, isi baki sebenar supaya kiraan betul.', 'The plan has ended. After extending, set your real balances so the numbers are right.')))));
 }

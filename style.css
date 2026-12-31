@@ -161,6 +161,7 @@ th, td { padding: 8px; text-align: right; white-space: nowrap; border-bottom: 1p
 .hasil { display: grid; gap: 8px; } .hasil .wrap:empty { display: none; } .lipat-trip .fold { margin: 0; } .lipat-trip .fold > .text { margin-top: 4px; }
 .pilih { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; line-height: 20px; cursor: pointer; } .pilih[hidden] { display: none; } .pilih input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--btn); }
 
+.login .text { color: inherit; justify-self: start; padding-left: 0; }
 .pantas { min-width: 0; } .pantas > span:last-child { max-width: 100%; hyphens: auto; overflow-wrap: anywhere; }
 .muat { container-type: inline-size; } @container (max-width: 260px) { .tolaktambah { gap: 8px; } .tolaktambah .angka { font-size: 21px; line-height: 28px; } .plusminus { width: 44px; height: 44px; } }
 

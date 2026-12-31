@@ -80,7 +80,8 @@ function load() {
 let S = load();
 
 /* ---------- Plan yang boleh diubah ---------- */
-// u: {had:{t,c}, tamat:{t,d}, 'bajet:tarikhAhad':{t,d,b}, 'item:id':{t,k,n,c,d,ulang?,to?,s?}, 'x:idKejadian':{t,n,c,d,off?,terus?}, 'simpan:...':{t,g,n,c,d,to}, 'trip:idTabung:tarikh':{t,v:2,g,d,to,b,l,m,henti?}}
+// masuk:id ialah duit tak tetap yang dah diterima, bentuknya dalam ciri.js
+// u: {had:{t,c}, tamat:{t,d,baru?,habis?}, salin:{t,d?,n?} (tarikh salinan data dan tarikh ingatkan semula), 'bajet:tarikhAhad':{t,d,b}, 'item:id':{t,k,n,c,d,ulang?,to?,s?}, 'x:idKejadian':{t,n,c,d,off?,terus?}, 'simpan:...':{t,g,n,c,d,to}, 'trip:idTabung:tarikh':{t,v:2,g,d,to,b,l,m,henti?}}
 // Bajet trip (b) hanya menurunkan bajet minggu d hingga to, jadi bajet asal kembali sendiri. Rekod v29 tiada v dan ada lama.
 const addMonths = (d, n) => {
   const m = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + n, y = Math.floor(m / 12), k = String(m % 12 + 1).padStart(2, '0');
@@ -122,7 +123,10 @@ function susun(u) {
     if (x || w.d > ASAL.end) tx.push({ d: w.d, n: 'Pindah ke Belanja', k: 'pindah', c: -w.b });
     for (const v of Object.values(u)) if (v.t === 'simpan' && v.d <= w.d && w.d <= v.to) tx.push({ d: w.d, n: v.n, k: 'simpan', c: -v.c });
   }
-  return { ...ASAL, end, weeks, tx: tx.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0) };
+  // Duit tak tetap (masuk:): b menambah bajet minggu w. Anggaran belanja naik sama, jadi lebihan yang plan jangka ke Kunci tak berubah.
+  const masuk = Object.values(u).filter(v => v.t === 'masuk');
+  for (const w of weeks) { const x = masuk.reduce((m, v) => m + (v.w === w.d ? v.b : 0), 0); if (x) Object.assign(w, { b: w.b + x, p: w.p + x, x }); }
+  return { ...ASAL, end, weeks, masuk, tx: tx.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0) };
 }
 function pasang(u) {
   if (ASAL.none || !u || !Object.keys(u).length) return guna(ASAL, HAD);
@@ -145,8 +149,10 @@ function anchor(acc, d) {
   }
   return a;
 }
+// Duit tak tetap yang masuk ke akaun f ('s' Simpanan, 'k' Kunci) selepas baki terakhir a, sehingga tarikh d.
+const masukSince = (f, a, d) => (PLAN.masuk || []).reduce((m, x) => m + (x.d <= d && (x.d > a.date || (x.d === a.date && x.at > a.at)) ? x[f] : 0), 0);
 function simpananSince(a, d) {
-  let v = a.v;
+  let v = a.v + masukSince('s', a, d);
   for (const x of AUTO) if (x.d > a.date && x.d <= d) v += x.c;
   for (const b of BILLS) {
     const p = S.paid[b.id];
@@ -161,7 +167,7 @@ function finalMove(d) {
 }
 function balances(d) {
   const as = anchor('simpanan', d), ak = anchor('kunci', d), w = weekOf(d);
-  let simpanan = simpananSince(as, d), kunci = ak.v;
+  let simpanan = simpananSince(as, d), kunci = ak.v + masukSince('k', ak, d);
   for (const x of PLAN.weeks) if (x.s > ak.date && x.s <= d && swept(x, d)) kunci += leftOf(x);
   for (const x of AUTO) if (x.k === 'simpan' && x.d > ak.date && x.d <= d) kunci -= x.c;
   if (d >= END) {
@@ -201,9 +207,9 @@ function weekBars(t) {
     return { state, known: logged(w), part: left / w.b, over: spent > w.b };
   });
 }
-function needBackup(last, t) {
+function needBackup(last, t, days = 14) {
   const any = Object.keys(S.paid).length || Object.keys(S.weeks).length || S.recs.length;
-  return !!any && (!isDate(last) || diff(last, t) > 14);
+  return !!any && (!isDate(last) || diff(last, t) > days);
 }
 function planned(d) {
   let simpanan = PLAN.start.simpanan, kunci = PLAN.start.kunci;

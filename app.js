@@ -295,6 +295,7 @@ function daySheet(t) {
   const d = dayNow(t), a = allowance(t), list = daySpends(d), c = sum(list), bills = BILLS.filter(b => b.d === d), w = weekOf(d), now = d === t;
   const sheet = (title, big, ...notes) => el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, title), big, notes,
     bills.map(b => { const paid = S.paid[b.id]; return p(paid || d >= t ? '' : 'lepas', `${b.n} ${rm(b.c)} ${paid ? L('dah dibayar', 'paid') : d < t ? L('belum dibayar', 'not paid yet') : now ? L('kena bayar hari ini', 'due today') : L('kena bayar', 'due')}`); }),
+    (PLAN.masuk || []).filter(x => x.d === d).map(x => p('', L(`${x.n} ${rm(x.c)} masuk`, `${x.n} ${rm(x.c)} in`))),
     AUTO.filter(x => x.d === d && x.k === 'elaun').map(x => p('', L(`${x.n} ${rm(x.c)}`, x.src && x.src !== 'asal' ? `${x.n} ${rm(x.c)}` : `Allowance in ${rm(x.c)}`))), AUTO.filter(x => x.d === d && x.k === 'simpan').map(x => p('', L(`Pindah ${rm(-x.c)} ke Kunci untuk ${x.n}.`, `Move ${rm(-x.c)} to Locked for ${x.n}.`))));
   if (now && !a) return el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, t > END ? L('Plan dah tamat', 'The plan has ended') : L('Plan belum bermula', 'The plan has not started')), p('', t > END ? L(`Tempoh plan tamat pada ${dm(END)}. Tengok pelekat kau dalam Cabaran.`, `The plan ended on ${dm(END)}. See your stickers in Challenges.`) : L(`Mula catat pada ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`, `Start logging on ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`)));
   if (now) return sheet(L('Boleh belanja hari ini', 'You can spend today'), bigMoney(a.can), p('', a.left < 0 ? L(`Dah terlebih ${rm(-a.left)} daripada bajet minggu ini.`, `${rm(-a.left)} over this week's budget.`)
@@ -337,7 +338,12 @@ function pickDay(m) {
   focusKey('bulan' + m); $('dlg').querySelector('.banyak [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   if (old) { Gerak.segment($('dlg'), old); Gerak.slide($('dlg').querySelector('.cal'), Math.sign(m.localeCompare(was))); }
 }
-const monthTabs = (m, go, all = planMonths()) => el('div', { className: 'mod' + (all.length > 5 ? ' banyak' : ''), role: 'group', 'aria-label': L('Pilih bulan', 'Pick a month') }, all.map(k => btn(MONTHS[+k.slice(5) - 1] + (k.slice(0, 4) !== all[0].slice(0, 4) ? ' ' + k.slice(2, 4) : ''), () => go(k), '', { 'aria-pressed': String(k === m), 'data-k': 'bulan' + k })));
+// Lebih setahun: tunjuk satu tahun sahaja, dengan butang ke tahun sebelum dan selepas.
+function monthTabs(m, go, all = planMonths()) {
+  const y = m.slice(0, 4), many = all.length > 14, list = many ? all.filter(k => k.slice(0, 4) === y) : all, one = (k, label, on) => btn(label, () => go(k), '', { 'aria-pressed': String(on), 'data-k': 'bulan' + k });
+  const prev = many && all.filter(k => k.slice(0, 4) < y).pop(), next = many && all.find(k => k.slice(0, 4) > y);
+  return el('div', { className: 'mod' + (list.length > 5 ? ' banyak' : ''), role: 'group', 'aria-label': L('Pilih bulan', 'Pick a month') }, prev && one(prev, prev.slice(0, 4), false), list.map(k => one(k, MONTHS[+k.slice(5) - 1] + (!many && k.slice(0, 4) !== all[0].slice(0, 4) ? ' ' + k.slice(2, 4) : ''), k === m)), next && one(next, next.slice(0, 4), false));
+}
 function warnCard(t) {
   if (t >= END) return null;
   const { spells, min, from } = lowSpells(t);
@@ -361,12 +367,11 @@ const part = (cls, title, more, body) => el('section', { className: cls }, head(
 const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x.k), el('span', { className: 'grow' }, el('span', {}, nota(x) || CATS[x.k]), (x.n || when) && el('span', { className: 'muted' }, [x.n && CATS[x.k], when].filter(Boolean).join(', '))), el('span', { className: 'amt' }, rm(x.c)), del);
 function viewHome(t) {
   const late = overdue(t).list, next = late.length ? late.slice(0, 2) : BILLS.filter(b => b.d >= t && !S.paid[b.id]).slice(0, 2), last = spendsIn(PLAN.first, t).filter(x => !x.b).slice(0, 4);
-  return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), accounts(t)), tripDue(t),
+  return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), accounts(t)), t >= PLAN.first && t <= END && card('c12 row salin', p('', L('Dapat duit, contohnya Grab?', 'Got money, like from Grab?')), btn(L('Bahagikan', 'Split it'), () => dapatDuit(), 'btn small', { 'data-k': 'dapat' })), sambungCard(t), tripDue(t), !C.ubah.tamat?.baru && wantBackup(t) && backupCard(t),
     card('c12 row salin', p('', L('Ada perubahan atau nak trip?', 'Something changed, or a trip coming?')), link(L('Ubah plan', 'Edit plan'), 'ubah', 'btn small', { 'data-k': 'ke-ubah' })),
     syncErr && card('c12 row', p('bad', syncErr), btn(L('Cuba lagi', 'Try again'), sync, 'text', { 'data-k': 'sync2' })),
     part('c5', late.length ? L(`${late.length} bil lewat`, `${many(late.length, 'late bill')}`) : L('Bil seterusnya', 'Next bills'), link(L('Semua bil', 'All bills'), 'bil'), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', L('Semua bil dalam plan dah dibayar.', 'All bills in the plan are paid.'))),
-    part('c7', L('Belanja terkini', 'Recent spending'), link(L('Semua', 'All'), 'belanja', 'text', { 'aria-label': L('Semua belanja', 'All spending') }), last.length ? el('ul', { className: 'list' }, last.map(x => spendRow(x, dayText(x.d, t)))) : p('muted', L('Belum ada belanja dicatat. Tekan Catat untuk mula.', 'Nothing logged yet. Tap Log to start.'))),
-    needBackup(lastBackup(), t) && !(syncOn() && auth) && backupCard(t));
+    part('c7', L('Belanja terkini', 'Recent spending'), link(L('Semua', 'All'), 'belanja', 'text', { 'aria-label': L('Semua belanja', 'All spending') }), last.length ? el('ul', { className: 'list' }, last.map(x => spendRow(x, dayText(x.d, t)))) : p('muted', L('Belum ada belanja dicatat. Tekan Catat untuk mula.', 'Nothing logged yet. Tap Log to start.'))));
 }
 
 const segs = k => el('nav', { className: 'mod', 'aria-label': L('Pilih graf', 'Pick a chart') }, [['', L('Belanja', 'Spending')], ['simpanan', L('Simpanan', 'Savings')], ['kunci', L('Kunci', 'Locked')]].map(([x, n]) => link(n, 'belanja' + (x && '/' + x), '', { 'aria-current': x === k ? 'page' : null, 'data-k': 'mod' + (x || 'belanja') })));
@@ -478,14 +483,40 @@ function viewDuels(t) {
 }
 
 /* ---------- Data ---------- */
-const lastBackup = () => { try { const d = localStorage.getItem(BACKUP_KEY); return isDate(d) ? d : null; } catch { return null; } };
-const backupCard = () => card('c12 row salin', p('muted', lastBackup() ? L(`Salinan terakhir ${dm(lastBackup())}`, `Last backup ${dm(lastBackup())}`) : L('Belum ada salinan data', 'No data backup yet')), btn(L('Muat turun', 'Download'), download, 'text', { 'aria-label': L('Muat turun salinan data', 'Download a data backup'), 'data-k': 'salin' }));
+// Tarikh salinan dikongsi melalui sync, supaya satu salinan sebulan cukup untuk semua peranti.
+const lastBackup = () => { let d = null; try { d = localStorage.getItem(BACKUP_KEY); } catch { /* tiada storan */ } return [d, C.ubah.salin?.d].filter(isDate).sort().pop() || null; };
+const wantBackup = t => needBackup(lastBackup(), t, syncOn() && auth ? 30 : 14) && !(C.ubah.salin?.n > t);
+const markBackup = v => { C.ubah.salin = { ...C.ubah.salin, t: 'salin', ...v, at: Date.now() }; save(); };
+const backupCard = t => card('c12', el('h2', {}, L('Simpan satu salinan data', 'Keep a copy of your data')),
+  p('', (lastBackup() ? L(`Salinan terakhir ${tahun(lastBackup())}. `, `Last copy ${tahun(lastBackup())}. `) : '') + L('Kalau data terpadam atau telefon hilang, salinan ini boleh pulihkan semuanya.', 'If data is deleted or your phone is lost, this copy can restore everything.')),
+  el('div', { className: 'wrap acts' }, btn(L('Muat turun', 'Download'), download, 'btn small', { 'aria-label': L('Muat turun salinan data', 'Download a data backup'), 'data-k': 'salin' }), btn(L('Minggu depan', 'Next week'), () => { markBackup({ n: addDays(t, 7) }); toast(L('Aku ingatkan minggu depan.', 'I will remind you next week.')); }, 'btn small ghost', { 'data-k': 'salin-nanti' })));
 function download() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'plan-simpanan-salinan-v2', asal: S, ciri: C }, null, 1)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'plan-simpanan-salinan-v2', asal: S, ciri: C, plan: ASAL }, null, 1)], { type: 'application/json' }));
   el('a', { href: url, download: `simpanan-${today()}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   try { localStorage.setItem(BACKUP_KEY, today()); } catch { /* peringatan kekal */ }
-  render(); toast(L('Salinan dimuat turun.', 'Backup downloaded.'));
+  markBackup({ d: today() }); toast(L('Salinan dimuat turun. Letak satu di Google Drive atau pendrive.', 'Copy downloaded. Put one in Google Drive or on a USB drive.'));
+}
+// Peranti kosong (tiada plan): salinan membawa plan sekali, jadi semuanya boleh dipulihkan tanpa akaun.
+const planOk = x => !!x && !x.none && isDate(x.first) && isDate(x.end) && isDate(x.start?.d) && Number.isInteger(x.start.simpanan) && Number.isInteger(x.start.kunci) && Array.isArray(x.weeks) && x.weeks.length > 0 && x.weeks.every(w => isDate(w?.d) && isDate(w.s) && isSen(w.b) && isSen(w.p)) && Array.isArray(x.tx) && x.tx.every(v => isDate(v?.d) && isText(v.n, 80) && isText(v.k, 20) && Number.isInteger(v.c));
+function restoreAll(raw) {
+  if (raw?.app !== 'plan-simpanan-salinan-v2' || raw.asal?.app !== KEY || raw.ciri?.app !== CKEY || !planOk(raw.plan)) return false;
+  localStorage.setItem(PLAN_KEY, JSON.stringify(raw.plan)); localStorage.setItem(KEY, JSON.stringify(raw.asal)); localStorage.setItem(CKEY, JSON.stringify(raw.ciri));
+  location.reload(); return true;
+}
+const filePick = () => el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); } });
+/* ---------- Plan bersambung sendiri ---------- */
+// Peranti yang dah log masuk tunggu sync dahulu, supaya ubahan dari peranti lain tak ditindih. Tanpa internet, tunggu sampai tinggal 14 hari.
+function autoSambung(synced) {
+  if (syncOn() && auth && !synced && diff(today(), END) >= 14) return;
+  if ($('dlg').open) return;   // jangan ubah plan di bawah borang yang sedang diisi
+  const u = sambung(C.ubah, today()); if (!u) return;
+  C.ubah = u; save();
+}
+function sambungCard(t) {
+  const x = C.ubah.tamat; if (!x?.baru) return null;
+  return card('c12', el('h2', {}, L('Plan dah disambung', 'Your plan was extended')), p('', L(`Selepas ${tahun(x.baru)}, elaun dan bil bulanan dianggap sama.`, `After ${tahun(x.baru)}, monthly income and bills are assumed the same.`) + (x.habis?.length ? L(` ${x.habis.join(', ')} dianggap habis.`, ` ${x.habis.join(', ')} is assumed finished.`) : '') + (x.baru < t ? L(' Isi baki sebenar supaya kiraan betul.', ' Set your real balances so the numbers are right.') : '')),
+    el('div', { className: 'wrap acts' }, btn(L('Betul', 'Correct'), () => { const { baru, habis, ...v } = C.ubah.tamat; C.ubah.tamat = { ...v, at: Date.now() }; save(); }, 'btn small', { 'data-k': 'sambung-ok' }), link(L('Ada yang berubah', 'Something changed'), 'ubah', 'btn small ghost', { 'data-k': 'sambung-ubah' })));
 }
 // Fail lama (data asal sahaja) dan fail baru diterima. Satu bahagian rosak, seluruh fail ditolak.
 function readBackup(raw) {
@@ -496,8 +527,8 @@ function readBackup(raw) {
   return s && c && PARTS.every(k => Object.keys(c[k]).length === Object.keys(raw.ciri[k] || {}).length) ? { s, c } : null;
 }
 async function importFile(f) {
-  let next = null;
-  try { next = readBackup(JSON.parse(await f.text())); } catch { /* bukan JSON */ }
+  let next = null, raw = null;
+  try { raw = JSON.parse(await f.text()); if (PLAN.none) { if (restoreAll(raw)) return; } else next = readBackup(raw); } catch { /* bukan JSON */ }
   if (!next) return toast(L('Fail ini rosak atau bukan salinan plan simpanan. Data tak berubah.', 'This file is damaged or is not a savings plan backup. Your data has not changed.'));
   const total = s => { const mine = S; S = s; const b = cuba(s === next.s && next.c ? next.c.ubah : C.ubah, () => balances(today())); S = mine; return rm(b.belanja + b.simpanan + b.kunci); };
   open(el('div', { className: 'pop' }, dialogHead(L('Ganti data sekarang?', 'Replace current data?')), el('table', {}, el('thead', {}, el('tr', {}, ['', L('Sekarang', 'Current'), L('Salinan', 'Backup')].map(x => el('th', { scope: 'col' }, x)))), el('tbody', {},
@@ -511,7 +542,7 @@ function pickLang(k) {
 }
 const langTabs = () => el('div', { className: 'mod', role: 'group', 'aria-label': 'Bahasa / Language' }, [['ms', 'Bahasa Melayu'], ['en', 'English']].map(([k, n]) => btn(n, () => pickLang(k), '', { lang: k, 'aria-pressed': String((k === 'en') === EN), 'data-k': 'bahasa-' + k })));
 function viewData(t) {
-  const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); } });
+  const file = filePick();
   const recs = [...S.recs].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at);
   return el('div', { className: 'grid two' }, el('div', { className: 'grid' },
     card('', el('h2', {}, L('Bahasa', 'Language')), langTabs()),
@@ -535,6 +566,7 @@ async function sync() {
     syncErr = ''; syncAt = Date.now();
     if (r.plan) return location.reload();
     if (r.changed) { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(CKEY, JSON.stringify(C)); }
+    autoSambung(true);
   } catch (e) { syncErr = !auth ? L('Sesi dah tamat. Log masuk semula.', 'Your session has ended. Log in again.') : navigator.onLine && e.status ? L(`Sync gagal. ${e.status >= 500 ? 'Pelayan ada masalah.' : e.message}`, `Sync failed. ${e.status >= 500 ? 'The server has a problem.' : mesej(e.message)}`) : L('Tak dapat sambung. Data disimpan di peranti ini dan akan sync nanti.', 'Could not connect. Your data is saved on this device and will sync later.'); }
   finally { busy = false; if (!$('dlg').open) render(); }
 }
@@ -559,9 +591,10 @@ const focusKey = k => { const n = k && [...document.querySelectorAll('[data-k]')
 function render() {
   const t = today(), k = page(), was = document.activeElement, key = was?.dataset?.k, inside = $('main').contains(was), dels = () => [...$('main').querySelectorAll('[data-del]')], at = dels().indexOf(was);
   if (PLAN.none) {
+    const pick = filePick();
     $('nav').hidden = $('top').hidden = true;
     document.title = L('Plan simpanan', 'Savings plan');
-    $('main').replaceChildren(el('section', { className: 'login' }, el('h1', {}, L('Simpan sikit-sikit,', 'Save bit by bit,'), el('span', {}, L('lama-lama penuh.', 'watch it fill up.'))), p('', syncOn() ? auth ? syncSay() : L('Log masuk untuk buka plan kau.', 'Log in to open your plan.') : L('Tiada plan di peranti ini.', 'There is no plan on this device.')), syncOn() && !auth && btn(L('Log masuk', 'Log in'), () => login(), 'btn', { 'data-k': 'masuk' }), langTabs(), photo('tabung', 'penuh', 1400, 800)));
+    $('main').replaceChildren(el('section', { className: 'login' }, el('h1', {}, L('Simpan sikit-sikit,', 'Save bit by bit,'), el('span', {}, L('lama-lama penuh.', 'watch it fill up.'))), p('', syncOn() ? auth ? syncSay() : L('Log masuk untuk buka plan kau.', 'Log in to open your plan.') : L('Tiada plan di peranti ini.', 'There is no plan on this device.')), syncOn() && !auth && btn(L('Log masuk', 'Log in'), () => login(), 'btn', { 'data-k': 'masuk' }), pick, btn(L('Buka salinan data', 'Open a data backup'), () => pick.click(), 'text', { 'data-k': 'buka-salinan' }), langTabs(), photo('tabung', 'penuh', 1400, 800)));
     return void focusKey(key);
   }
   const item = (x, n, cls) => el('a', { href: '#' + x, className: cls, 'aria-current': x === k ? 'page' : null, 'data-k': 'nav-' + x }, icon(x), el('span', {}, n));
@@ -592,8 +625,8 @@ addEventListener('hashchange', () => {
   fromLink();
 });
 addEventListener('storage', e => { if (e.key === KEY || e.key === CKEY) { C = cleanC(readJSON(CKEY)) || emptyC(); pasang(C.ubah); S = load(); if (!$('dlg').open) render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!$('dlg').open) render(); sync(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { autoSambung(); if (!$('dlg').open) render(); sync(); } });
 addEventListener('online', sync);
 try { localStorage.setItem(KEY + '-uji', '1'); localStorage.removeItem(KEY + '-uji'); } catch { $('nostore').hidden = false; }
-render(); fromLink(); sync();
+autoSambung(); render(); fromLink(); sync();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});   // di laptop (localhost) sengaja tak dipasang
