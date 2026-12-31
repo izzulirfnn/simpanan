@@ -54,7 +54,8 @@ const addTx = (u, v) => { u['item:' + uid()] = { t: 'item', ...v, at: Date.now()
 /* ---------- Duit tak tetap (Grab dan sebagainya) ---------- */
 // Minggu yang menerima tambahan belanja. Hari Sabtu minggu dah habis, jadi ia masuk minggu depan.
 const mingguTambah = t => weekOf(t === satOf(t) ? addDays(t, 1) : t);
-// Cadangan untuk net (selepas kos): Simpanan sampai had (bil lewat dikira sekali), trip yang ketinggalan, kemudian bahagi dua.
+// Cadangan untuk net (selepas kos): Simpanan sampai had (bil lewat dikira sekali), trip yang ketinggalan, kemudian bakinya separuh Simpanan, separuh Kunci.
+// Belanja tak ditambah melainkan pengguna isi sendiri dalam Ubah jumlah.
 function bahagi(net, t) {
   const s = Math.min(net, t < END ? Math.max(0, LOW - lowSpells(t).min.v) : 0), trips = [];
   let rest = net - s, free = Math.max(0, freeKunci(t));
@@ -63,8 +64,8 @@ function bahagi(net, t) {
     free -= ada; rest -= c;
     if (c) trips.push({ id, c });
   }
-  const b = mingguTambah(t) ? Math.floor(rest / 2) : 0;
-  return { s, trips, b, k: rest - b };
+  const separuh = Math.floor(rest / 2);
+  return { s: s + separuh, trips, b: 0, k: rest - separuh };
 }
 // Berapa daripada bahagian Kunci masuk tabung pilihan x.g. Tak melebihi sasaran tabung itu; lebihannya kekal dalam Kunci.
 const kurangTabung = (g, trips = []) => C.goals[g] ? Math.max(0, C.goals[g].c - saved(g) - sum(trips.filter(y => y.id === g))) : 0;
