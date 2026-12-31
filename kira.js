@@ -95,7 +95,7 @@ function semua(u) {
   const end = planEnd(u), rows = ASAL.tx.filter(x => x.k !== 'pindah').map(x => ({ ...x, id: x.d + '|' + x.n, od: x.d, sr: x.k + '|' + x.n, src: 'asal' }));
   for (const [k, v] of Object.entries(u)) if (v.t === 'item')
     for (let i = 0, d = v.d; d <= end && d <= (v.to || end); d = addMonths(v.d, ++i)) {
-      rows.push({ d, n: v.n, k: v.k, c: v.k === 'bil' ? -v.c : v.c, id: k.slice(5) + '|' + d.slice(0, 7), od: d, sr: v.s || k, src: k, ulang: !!v.ulang });
+      rows.push({ d, n: v.n, k: v.k, c: v.k === 'bil' ? -v.c : v.c, id: k.slice(5) + '|' + d.slice(0, 7), od: d, sr: v.s || k, src: k, ulang: !!v.ulang, ke: v.ke });
       if (!v.ulang) break;
     }
   const out = [], bawa = new Map();   // ubahan "ini dan seterusnya" dibawa ke bulan berikutnya
@@ -105,10 +105,12 @@ function semua(u) {
     const v = own || bawa.get(key);
     if (!v) { out.push(r); continue; }
     if (v.off) continue;
-    out.push({ ...r, n: v.n, c: r.c < 0 ? -v.c : v.c, d: own ? v.d : sameDay(r.od, v.d) });
+    out.push({ ...r, n: v.n, c: r.c < 0 ? -v.c : v.c, d: own ? v.d : sameDay(r.od, v.d), ke: v.ke });
   }
   return out;
 }
+// ke: 'simpanan', 'kunci' atau 'separuh'. Tiada ke bermaksud pengguna belum pilih, dan duit kekal dalam Simpanan.
+const keKunci = (ke, c) => ke === 'kunci' ? c : ke === 'separuh' ? c - Math.floor(c / 2) : 0;
 function susun(u) {
   const end = planEnd(u), trips = Object.values(u).filter(v => v.t === 'trip' && v.v === 2), steps = Object.values(u).filter(v => v.t === 'bajet').sort((a, b) => a.d < b.d ? -1 : 1), weeks = [];
   let base = ASAL.weeks[0];
@@ -123,6 +125,8 @@ function susun(u) {
     if (x || w.d > ASAL.end) tx.push({ d: w.d, n: 'Pindah ke Belanja', k: 'pindah', c: -w.b });
     for (const v of Object.values(u)) if (v.t === 'simpan' && v.d <= w.d && w.d <= v.to) tx.push({ d: w.d, n: v.n, k: 'simpan', c: -v.c });
   }
+  // Elaun atau gaji yang pengguna pilih masuk Kunci (ke): masuk Simpanan dahulu, kemudian bahagiannya pindah ke Kunci pada hari yang sama.
+  for (const x of tx.filter(x => x.k === 'elaun')) { const c = keKunci(x.ke, x.c); if (c) tx.push({ d: x.d, n: x.n, k: 'simpan', c: -c, ke: x.ke }); }
   // Duit tak tetap (masuk:): b menambah bajet minggu w. Anggaran belanja naik sama, jadi lebihan yang plan jangka ke Kunci tak berubah.
   const masuk = Object.values(u).filter(v => v.t === 'masuk');
   for (const w of weeks) { const x = masuk.reduce((m, v) => m + (v.w === w.d ? v.b : 0), 0); if (x) Object.assign(w, { b: w.b + x, p: w.p + x, x }); }

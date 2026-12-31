@@ -7,7 +7,7 @@ const satOf = d => addDays(d, 6 - new Date(utc(d)).getUTCDay());
 // Kira sesuatu seolah-olah ubahan u dah disimpan, kemudian pulangkan plan sebenar.
 function cuba(u, fn) { try { pasang(u); return fn(); } finally { pasang(C.ubah); } }
 const locked = (x, t) => x.k === 'bil' ? !!S.paid[x.id] : x.d <= t;
-const billOf = x => ({ t: 'x', n: x.n, c: Math.abs(x.c), d: x.d, at: Date.now() });
+const billOf = x => ({ t: 'x', n: x.n, c: Math.abs(x.c), d: x.d, ...(x.ke && { ke: x.ke }), at: Date.now() });
 
 /* ---------- Bajet ---------- */
 function setBudget(u, from, b) {
@@ -51,6 +51,12 @@ function editTx(u, x, v, all, t) {
 }
 const addTx = (u, v) => { u['item:' + uid()] = { t: 'item', ...v, at: Date.now() }; };
 
+// Elaun atau gaji yang baru masuk (7 hari terakhir) dan belum dipilih tempatnya. Kalau baki dah diisi selepas itu, duitnya dah termasuk dan tak ditanya.
+function baruMasuk(t) {
+  return semua(C.ubah).filter(x => x.k === 'elaun' && !x.ke && x.d <= t && diff(x.d, t) < 7 && x.d >= PLAN.first && x.d < END
+    && ['simpanan', 'kunci'].every(a => { const y = anchor(a, t); return y.first || y.date < x.d; }));
+}
+
 /* ---------- Duit tak tetap (Grab dan sebagainya) ---------- */
 // Minggu yang menerima tambahan belanja. Hari Sabtu minggu dah habis, jadi ia masuk minggu depan.
 const mingguTambah = t => weekOf(t === satOf(t) ? addDays(t, 1) : t);
@@ -92,14 +98,14 @@ function monthly(u) {
     const l = all.filter(x => x.sr === sr), last = l[l.length - 1], prev = l[l.length - 2], akhir = asal.filter(x => x.sr === sr).pop();
     if (akhir && !all.some(x => x.id === akhir.id)) continue;   // pengguna dah buang siri ini
     if (!prev || last.ulang || diff(last.od, planEnd(u)) > 45) continue;   // sekali sahaja, dah berulang sendiri, atau dah berhenti
-    out.push({ sr, n: last.n, k: last.k, c: Math.abs(last.c), same: last.c === prev.c || !!w['x:' + last.id], d: addMonths(last.od, 1), day: last.d });
+    out.push({ sr, n: last.n, k: last.k, c: Math.abs(last.c), same: last.c === prev.c || !!w['x:' + last.id], d: addMonths(last.od, 1), day: last.d, ...(last.ke && { ke: last.ke }) });
   }
   return out;
 }
 function extend(u, d, rows = []) {
   const end = satOf(d);
   if (end > (u.tamat?.d || ASAL.end)) u.tamat = { ...u.tamat, t: 'tamat', d: end, at: Date.now() };
-  for (const r of rows) if (r.c) u['item:sambung|' + r.sr] = { t: 'item', k: r.k, n: r.n, c: r.c, d: sameDay(r.d, r.day), ulang: 1, s: r.sr, at: Date.now() };   // kunci tetap, supaya dua peranti tak menambah dua kali
+  for (const r of rows) if (r.c) u['item:sambung|' + r.sr] = { t: 'item', k: r.k, n: r.n, c: r.c, d: sameDay(r.d, r.day), ulang: 1, s: r.sr, ...(r.ke && { ke: r.ke }), at: Date.now() };   // kunci tetap, supaya dua peranti tak menambah dua kali
 }
 // Plan bersambung sendiri: bila tinggal kurang 45 hari, sambung sampai hujung bulan ketiga dari sekarang. Pulangkan null kalau belum perlu.
 const SAMBUNG = 45;
@@ -120,9 +126,9 @@ function resetPlan(u, t) {
     if (v.t === 'had' || v.t === 'x' || (v.t === 'bajet' && v.d >= next)) delete u[k];
     else if (v.t === 'item') { const mine = keep.filter(x => x.src === k), last = mine.map(x => x.od).sort().pop(); if (!last) delete u[k]; else if (!v.s) v.to = last; }
   }
-  for (const x of keep) if (!semua(u).some(y => y.id === x.id && y.d === x.d && y.c === x.c && y.n === x.n)) u['x:' + x.id] = billOf(x);
+  for (const x of keep) if (!semua(u).some(y => y.id === x.id && y.d === x.d && y.c === x.c && y.n === x.n && y.ke === x.ke)) u['x:' + x.id] = billOf(x);
   // Yang asalnya jatuh pada masa lepas tapi dah dibuang atau dilewatkan: jangan hidupkan balik.
-  for (const y of semua(u)) if (y.d <= t && !keep.some(x => x.id === y.id)) { const x = all.find(x => x.id === y.id); if (!x) u['x:' + y.id] = { ...billOf(y), off: 1 }; else if (x.d !== y.d || x.c !== y.c || x.n !== y.n) u['x:' + y.id] = billOf(x); }
+  for (const y of semua(u)) if (y.d <= t && !keep.some(x => x.id === y.id)) { const x = all.find(x => x.id === y.id); if (!x) u['x:' + y.id] = { ...billOf(y), off: 1 }; else if (x.d !== y.d || x.c !== y.c || x.n !== y.n || x.ke !== y.ke) u['x:' + y.id] = billOf(x); }
   if (t <= ASAL.end && !keep.some(x => x.d > ASAL.end)) delete u.tamat;
   const base = (ASAL.weeks.filter(w => w.d <= next).pop() || ASAL.weeks[0]).b;
   if (cuba(u, () => budgetAt(next)) !== base) setBudget(u, next, base);

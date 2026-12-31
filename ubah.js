@@ -24,6 +24,20 @@ function budgetForm() {
     { id: 'd', label: L('Mula minggu', 'Starting week'), type: 'chips', value: from, options: opts.map(w => [w.d, tahun(w.d)]) }],
     go: v => confirmPlan(L('Ubah bajet seminggu', 'Change weekly budget'), [L(`${rm(v.c)} seminggu mulai ${tahun(v.d)}.`, `${rm(v.c)} a week from ${tahun(v.d)}.`)], u => setBudget(u, v.d, v.c), L('Bajet diubah.', 'Budget changed.')) });
 }
+// Tempat duit masuk pergi.
+const KE = () => [['simpanan', L('Simpanan', 'Savings')], ['kunci', L('Kunci', 'Locked')], ['separuh', L('Separuh-separuh', 'Half and half')]];
+const YANG = () => [['ini', L('Yang ini sahaja', 'This one only')], ['semua', L('Ini dan seterusnya', 'This and later ones')]];
+const keAyat = (ke, c) => { const k = keKunci(ke, c); return !k ? L(`Semua ${rm(c)} masuk Simpanan.`, `All ${rm(c)} goes to Savings.`) : k === c ? L(`Semua ${rm(c)} masuk Kunci.`, `All ${rm(c)} goes to Locked.`) : L(`${rm(c - k)} masuk Simpanan, ${rm(k)} masuk Kunci.`, `${rm(c - k)} goes to Savings, ${rm(k)} to Locked.`); };
+// Elaun atau gaji dalam plan yang dah masuk: pilih tempatnya, tengok kesan, kemudian simpan.
+function keForm(x) {
+  const t = today(), lagi = semua(C.ubah).some(y => y.sr === x.sr && y.od > x.od);
+  ask({ title: `${x.n} ${rm(x.c)}`, ok: L('Tengok kesan', 'See the effect'), fields: [
+    { id: 'ke', label: L('Nak letak mana', 'Where to put it'), type: 'chips', value: 'simpanan', options: KE() },
+    lagi && { id: 'a', label: L('Untuk yang mana', 'For which ones'), type: 'chips', value: 'ini', options: YANG() }].filter(Boolean),
+  go: v => confirmPlan(`${x.n} ${rm(x.c)}`, [keAyat(v.ke, x.c), v.a === 'semua' && L('Bulan seterusnya pun sama.', 'Later months do the same.'), L('Pindahkan di bank ikut jumlah ini.', 'Move the money in your bank to match.')].filter(Boolean),
+    u => editTx(u, x, { n: x.n, c: x.c, d: x.d, ke: v.ke }, v.a === 'semua', t), L('Pilihan disimpan.', 'Choice saved.')) });
+}
+const masukCard = t => baruMasuk(t).map(x => card('c12 row salin', p('', L(`${x.n}, ${rm(x.c)}. Nak letak mana?`, `${x.n}, ${rm(x.c)}. Where should it go?`)), btn(L('Pilih', 'Choose'), () => keForm(x), 'btn small', { 'data-k': 'ke-' + x.id })));
 function txForm(k, x) {
   const t = today(), bil = k === 'bil', min = x && x.d < t ? x.d : bil ? t : addDays(t, 1), lagi = x && semua(C.ubah).some(y => y.sr === x.sr && y.od > x.od);
   const title = x ? L('Ubah ', 'Edit ') + x.n : bil ? L('Tambah bil', 'Add a bill') : L('Tambah duit masuk', 'Add income');
@@ -32,13 +46,14 @@ function txForm(k, x) {
     { id: 'c', label: L('Jumlah', 'Amount'), type: 'rm', value: x && berapa(Math.abs(x.c)) },
     { id: 'd', label: bil ? L('Tarikh bayar', 'Due date') : L('Tarikh masuk', 'Date it arrives'), type: 'date', value: x?.d, min, maxDate: END },
     !x && { id: 'u', label: L('Berapa kerap', 'How often'), type: 'chips', value: 'sekali', options: [['sekali', L('Sekali', 'Once')], ['bulan', L('Setiap bulan', 'Every month')]] },
-    lagi && { id: 'a', label: L('Ubah yang mana', 'Which ones to change'), type: 'chips', value: 'ini', options: [['ini', L('Yang ini sahaja', 'This one only')], ['semua', L('Ini dan seterusnya', 'This and later ones')]] },
+    !bil && { id: 'ke', label: L('Nak letak mana', 'Where to put it'), type: 'chips', value: x?.ke || 'simpanan', options: KE() },
+    lagi && { id: 'a', label: L('Ubah yang mana', 'Which ones to change'), type: 'chips', value: 'ini', options: YANG() },
   ].filter(Boolean);
   const say = v => `${v.n}, ${rm(v.c)}, ${tahun(v.d)}`;
   ask({ title, ok: L('Tengok kesan', 'See the effect'), fields, go: v => {
     if (v.a === 'semua' && v.d.slice(0, 7) !== x.od.slice(0, 7)) return { d: L('Untuk ubah semua, pilih hari dalam bulan yang sama.', 'To change them all, pick a day in the same month.') };
-    const val = { n: v.n, c: v.c, d: v.d };
-    confirmPlan(title, [say(v) + (v.u === 'bulan' ? L(', setiap bulan.', ', every month.') : v.a === 'semua' ? L(', dan bulan seterusnya.', ', and later months.') : '.')],
+    const val = { n: v.n, c: v.c, d: v.d, ...(!bil && { ke: v.ke }) };
+    confirmPlan(title, [say(v) + (v.u === 'bulan' ? L(', setiap bulan.', ', every month.') : v.a === 'semua' ? L(', dan bulan seterusnya.', ', and later months.') : '.'), !bil && keAyat(v.ke, v.c)].filter(Boolean),
       u => x ? editTx(u, x, val, v.a === 'semua', t) : addTx(u, { k, ...val, ...(v.u === 'bulan' && { ulang: 1 }) }), x ? L(`${v.n} diubah.`, `${v.n} changed.`) : L(`${v.n} ditambah.`, `${v.n} added.`));
   }, after: x && el('div', { className: 'wrap' }, [[false, lagi ? L('Buang yang ini', 'Remove this one') : L('Buang', 'Remove')], lagi && [true, L('Buang ini dan seterusnya', 'Remove this and later ones')]].filter(Boolean).map(([all, label]) =>
     btn(label, () => confirmPlan(L('Buang ', 'Remove ') + x.n, [all ? L(`${x.n} dari ${tahun(x.d)} dan seterusnya.`, `${x.n} from ${tahun(x.d)} onwards.`) : say({ ...x, c: Math.abs(x.c) }) + '.'], u => editTx(u, x, { n: x.n, c: Math.abs(x.c), d: sameDay(x.od, x.d), off: 1 }, all, t), L(`${x.n} dibuang.`, `${x.n} removed.`)), 'text'))) });
@@ -184,14 +199,15 @@ function tripDue(t) {
 /* ---------- Dapat duit ---------- */
 const masukAll = () => Object.entries(C.ubah).filter(([, v]) => v.t === 'masuk').sort((a, b) => b[1].at - a[1].at);
 function dapatDuit(v = {}) {
-  ask({ title: L('Dapat duit', 'Money in'), ok: L('Tengok cadangan', 'See the suggestion'), fields: [
+  ask({ title: L('Dapat duit', 'Money in'), ok: L('Tengok pembahagian', 'See the split'), fields: [
     { id: 'c', label: L('Berapa kau dapat', 'How much you got'), type: 'rm', huge: true, value: v.c && berapa(v.c) },
     { id: 'm', label: L('Minyak dan kos lain', 'Petrol and other costs'), type: 'rm', optional: true, zero: true, value: v.m && berapa(v.m), hint: L('Ditolak dulu. Kosongkan kalau tiada.', 'Taken off first. Leave empty if none.') },
-    { id: 'n', label: L('Dari mana', 'Where from'), type: 'text', max: 60, value: v.n || masukAll()[0]?.[1].n || 'Grab' }],
+    { id: 'n', label: L('Dari mana', 'Where from'), type: 'text', max: 60, value: v.n || masukAll()[0]?.[1].n || 'Grab' },
+    { id: 'ke', label: L('Nak letak mana', 'Where to put it'), type: 'chips', value: 'cadang', options: [['cadang', L('Ikut cadangan', 'Suggest for me')], ...KE()] }],
   go: x => {
     const m = x.m || 0;
     if (m >= x.c) return { m: L('Kos mesti kurang daripada duit yang kau dapat.', 'Costs must be less than what you got.') };
-    const w = { n: x.n, c: x.c, m }; bahagiKe(w, bahagi(x.c - m, today()));
+    const w = { n: x.n, c: x.c, m }, net = x.c - m, k = keKunci(x.ke, net); bahagiKe(w, x.ke === 'cadang' ? bahagi(net, today()) : { s: net - k, trips: [], b: 0, k });
   } });
 }
 // Satu cadangan dengan sebabnya. Jumlah hanya boleh diubah selepas tekan Ubah jumlah.
@@ -201,7 +217,7 @@ function bahagiKe(v, x) {
   // Sebab ikut peraturan bahagi(). Kalau pengguna ubah, sebab lama tak lagi benar.
   const o = bahagi(net, t), min = t < END ? lowSpells(t).min : null, need = min ? Math.max(0, LOW - min.v) : 0, tr = sum(o.trips), sama0 = x.s === o.s && x.b === o.b && x.k === o.k && x.trips.every(y => o.trips.some(z => z.id === y.id && z.c === y.c));
   const pilih = L('Pilihan kau', 'Your choice');
-  const sebab = !sama0 ? L('Pilihan kau.', 'Your choice.') : [
+  const sebab = !sama0 ? L('Pilihan kau.', 'Your choice.') + (x.s < need ? L(` Simpanan masih kurang ${rm(need - x.s)} daripada had ${rm(LOW)}.`, ` Savings is still ${rm(need - x.s)} below your ${rm(LOW)} limit.`) : '') : [
     need ? L(`Simpanan dijangka jatuh ke ${lowText(min)}, bawah had ${rm(LOW)}${late.sum ? `, termasuk bil lewat ${rm(late.sum)}` : ''}. ${o.s < need ? 'Jadi semua masuk Simpanan dulu.' : 'Jadi Simpanan dicukupkan dulu.'}`, `Savings is expected to drop to ${lowText(min)}, below your ${rm(LOW)} limit${late.sum ? `, including ${rm(late.sum)} of late bills` : ''}. ${o.s < need ? 'So it all goes to Savings first.' : 'So Savings is topped up first.'}`) : L('Simpanan dah cukup.', 'Savings has enough.'),
     tr && L('Trip yang ketinggalan ditampung.', 'The trip that is behind is caught up.'),
     o.k > 0 && (need || tr ? L('Bakinya dibahagi dua antara Simpanan dan Kunci.', 'The rest is split between Savings and Locked.') : L('Jadi duit ini dibahagi dua antara Simpanan dan Kunci.', 'So this money is split between Savings and Locked.'))].filter(Boolean).join(' ');
@@ -209,7 +225,7 @@ function bahagiKe(v, x) {
   open(el('div', { className: 'pop' }, dialogHead(L(`Bahagikan ${rm(net)}`, `Split ${rm(net)}`)), p('', sebab),
     el('ul', { className: 'list' }, row(L('Simpanan', 'Savings'), x.s, kenapa), x.trips.map(y => row(L(`Kunci, untuk ${C.goals[y.id].n}`, `Locked, for ${C.goals[y.id].n}`), y.c, o.trips.some(z => z.id === y.id && z.c === y.c) ? L('Tampung yang ketinggalan', 'To catch up') : pilih)),
       tabung > 0 && row(L(`Kunci, untuk ${C.goals[x.g].n}`, `Locked, for ${C.goals[x.g].n}`), tabung, tabung < x.k ? L('Pilihan kau. Tabung ini jadi penuh', 'Your choice. This fills the jar') : L('Pilihan kau', 'Your choice')),
-      row(L('Kunci', 'Locked'), x.k - tabung, x.k === o.k ? L('Duit simpan', 'Money you keep') : L('Yang selebihnya', 'Whatever is left')), row(L('Belanja', 'Spending'), x.b, (x.b === o.b ? '' : pilih + '. ') + (depan ? L('Tambah bajet minggu depan, mulai esok', "Added to next week's budget, from tomorrow") : L('Tambah bajet minggu ini', "Added to this week's budget")))),
+      row(L('Kunci', 'Locked'), x.k - tabung, x.k === o.k ? L('Duit simpan', 'Money you keep') : pilih), row(L('Belanja', 'Spending'), x.b, (x.b === o.b ? '' : pilih + '. ') + (depan ? L('Tambah bajet minggu depan, mulai esok', "Added to next week's budget, from tomorrow") : L('Tambah bajet minggu ini', "Added to this week's budget")))),
     v.m > 0 && p('muted', L(`Kos ${rm(v.m)} dah ditolak. Jangan catat lagi dalam Belanja.`, `${rm(v.m)} of costs is already taken off. Don't log it again as spending.`)),
     sama && p('muted', L('Kau dah isi baki hari ini. Kalau duit ni dah termasuk, tak perlu simpan lagi.', 'You already set a balance today. If it includes this money, no need to save it again.')),
     p('', L('Pindahkan di bank ikut jumlah ini, kemudian tekan Simpan.', 'Move the money in your bank to match, then tap Save.')),
@@ -247,7 +263,7 @@ function viewPlan(t) {
   const list = k => {
     const seen = new Map();
     for (const x of rows.filter(x => x.k === k && !locked(x, t)).sort((a, b) => a.d < b.d ? -1 : 1)) seen.has(x.sr) ? seen.get(x.sr).more++ : seen.set(x.sr, { x, more: 0 });
-    return seen.size ? el('ul', { className: 'list' }, [...seen.values()].map(({ x, more }) => el('li', { 'data-k': 'ub' + x.sr }, el('span', { className: 'grow' }, el('span', {}, x.n), el('span', { className: 'muted' }, tahun(x.d) + (more ? L(`, dan ${more} lagi`, `, and ${more} more`) : ''))), el('span', { className: 'amt' }, rm(Math.abs(x.c))), btn(L('Ubah', 'Edit'), () => txForm(k, x), 'text', { 'data-k': 'ubah' + x.id, 'aria-label': L('Ubah ', 'Edit ') + x.n })))) : p('muted', k === 'bil' ? L('Tiada bil akan datang.', 'No upcoming bills.') : L('Tiada duit masuk akan datang.', 'No upcoming income.'));
+    return seen.size ? el('ul', { className: 'list' }, [...seen.values()].map(({ x, more }) => el('li', { 'data-k': 'ub' + x.sr }, el('span', { className: 'grow' }, el('span', {}, x.n), el('span', { className: 'muted' }, tahun(x.d) + (x.ke === 'kunci' ? L(', ke Kunci', ', to Locked') : x.ke === 'separuh' ? L(', separuh ke Kunci', ', half to Locked') : '') + (more ? L(`, dan ${more} lagi`, `, and ${more} more`) : ''))), el('span', { className: 'amt' }, rm(Math.abs(x.c))), btn(L('Ubah', 'Edit'), () => txForm(k, x), 'text', { 'data-k': 'ubah' + x.id, 'aria-label': L('Ubah ', 'Edit ') + x.n })))) : p('muted', k === 'bil' ? L('Tiada bil akan datang.', 'No upcoming bills.') : L('Tiada duit masuk akan datang.', 'No upcoming income.'));
   };
   const change = (fn, k, label) => btn(L('Ubah', 'Change'), fn, 'btn small ghost', { 'data-k': k, 'aria-label': label });
   const tripCard = g => {
