@@ -3,11 +3,20 @@
 // spends: {id:{d,c,k,n,at,b?}}  b: jumlah lama yang ditukar jadi catatan, tiada hari sebenar
 // zero: {tarikh:at}  goals: {id:{n,c,by,at}}  adds: {id:{g,c,d,at}}  wants: {id:{n,c,d,until,at,end?,on?}}  duels: {tarikhAhad:idCabaran}
 const CKEY = 'plan-simpanan-ciri-v1';
-const PARTS = ['spends', 'zero', 'goals', 'adds', 'wants', 'duels'];
+// ubah: ubahan pada plan, bentuknya diterangkan dalam kira.js
+const PARTS = ['spends', 'zero', 'goals', 'adds', 'wants', 'duels', 'ubah'];
 const CATS = { makan: 'Makan', minum: 'Minuman', minyak: 'Minyak', kedai: 'Barang kedai', hiburan: 'Hiburan', lain: 'Lain-lain' };
 const emptyC = () => ({ app: CKEY, ...Object.fromEntries(PARTS.map(p => [p, {}])) });
 const isText = (s, n) => typeof s === 'string' && s.length <= n;
 const isAmt = n => isSen(n) && n > 0 && n <= MAX;
+const UBAH = {
+  had: v => isSen(v.c) && v.c <= MAX,
+  tamat: v => isDate(v.d) && v.d <= addDays(ASAL.end, 1500),
+  bajet: v => isDate(v.d) && isAmt(v.b),
+  item: v => ['bil', 'elaun'].includes(v.k) && isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && (v.to === undefined || isDate(v.to)) && (v.s === undefined || isText(v.s, 80)),
+  x: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d),
+  simpan: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && isDate(v.to) && isText(v.g, 40),
+};
 const VALID = {
   spends: v => isDate(v?.d) && isAmt(v.c) && v.k in CATS && isText(v.n, 60) && Number.isFinite(v.at),
   zero: (v, k) => isDate(k) && Number.isFinite(v),
@@ -15,6 +24,7 @@ const VALID = {
   adds: v => isText(v?.g, 40) && Number.isInteger(v.c) && v.c !== 0 && Math.abs(v.c) <= MAX && isDate(v.d) && Number.isFinite(v.at),
   wants: v => isText(v?.n, 40) && !!v.n && isAmt(v.c) && isDate(v.d) && isDate(v.until) && Number.isFinite(v.at) && [undefined, 'beli', 'batal'].includes(v.end),
   duels: (v, k) => isDate(k) && v in DUELS,
+  ubah: (v, k) => typeof v?.t === 'string' && Object.hasOwn(UBAH, v.t) && k.split(':')[0] === v.t && Number.isFinite(v.at) && UBAH[v.t](v),
 };
 function cleanC(raw) {
   if (!raw || raw.app !== CKEY) return null;
@@ -93,7 +103,8 @@ function goalPace(id, t) {
   if (!left || !g.by) return { left };
   const days = diff(t, g.by);
   if (days <= 0) return { left, late: true };
-  const weeks = Math.ceil(days / 7);
+  const weeks = Math.ceil(days / 7), plan = Object.values(C.ubah || {}).filter(v => v.t === 'simpan' && v.g === id && v.to >= t).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+  if (plan) return { left, weeks, week: plan.c, plan: true };   // tabung trip: ikut jumlah yang dah dipilih dalam plan
   return { left, weeks, week: Math.ceil(left / weeks) };
 }
 
@@ -148,6 +159,6 @@ function badges(t) {
 /* ---------- Nak beli ---------- */
 function impact(c, t) {
   const a = allowance(t), low = t < END ? lowSpells(t).min : null;
-  return { days: Math.ceil(c / (8000 / 7)), belanja: a ? a.left - c : null, low: low ? low.v - c : null, lowDay: low?.d };
+  return { days: Math.ceil(c / ((weekOf(t)?.b || 8000) / 7)), belanja: a ? a.left - c : null, low: low ? low.v - c : null, lowDay: low?.d };
 }
 const notSpent = () => sum(Object.values(C.wants).filter(x => x.end === 'batal'));

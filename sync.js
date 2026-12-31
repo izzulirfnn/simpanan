@@ -11,7 +11,7 @@ const syncOn = () => !!window.SYNC;
 
 function flatten() {
   const f = {};
-  if (window.PLAN_SAYA) f.plan = PLAN;
+  if (window.PLAN_SAYA) f.plan = ASAL;
   for (const k in S.paid) f['paid/' + k] = S.paid[k];
   for (const k in S.weeks) f['week/' + k] = S.weeks[k];
   for (const r of S.recs) f[`rec/${r.date}/${r.at}`] = r;
@@ -28,7 +28,7 @@ function rebuild() {
     else if (part === 'rec') s.recs.push(v);
     else if (PARTS.includes(part)) c[part][id] = v;
   }
-  S = clean(s); C = cleanC(c);
+  C = cleanC(c); pasang(C.ubah); S = clean(s);   // bil dalam S disemak dengan plan yang dah diubah
   // Dua peranti boleh menambah belanja pada minggu yang sama: jumlah minggu ikut semua catatan.
   for (const w of PLAN.weeks) if (weekSpends(w).length) setWeek(w);
   // Rekod yang tak difahami peranti ini dibiarkan, jangan sesekali dianggap dipadam.
@@ -77,13 +77,15 @@ async function token() {
 async function syncOnce() {
   touch();
   const k = await token(), out = { changed: false, plan: false };
+  // Ubahan plan yang diterima semasa peranti ini masih guna versi lama.
+  if (Object.entries(M.recs).some(([id, r]) => r.skip && r.h != null && id.startsWith('ubah/') && VALID.ubah(JSON.parse(r.h), id.slice(5)))) out.changed = true;
   for (let from = 0; ; from += 1000) {
     const q = M.cursor ? `&updated_at=gte.${encodeURIComponent(M.cursor)}` : '';
     const rows = await call(`/rest/v1/rekod?select=k,v,t,updated_at&order=updated_at,k&limit=1000&offset=${from}${q}`, {}, k);
     for (const r of rows) {
       const mine = M.recs[r.k], h = r.v == null ? null : canon(r.v);
       if (mine && (mine.t > r.t || (mine.t === r.t && mine.h === h))) continue;   // masa sama, isi berbeza: ikut pelayan
-      if (r.k === 'plan') { if (window.PLAN_SAYA) continue; localStorage.setItem(PLAN_KEY, h); out.plan = out.plan || canon(PLAN) !== h; }
+      if (r.k === 'plan') { if (window.PLAN_SAYA) continue; localStorage.setItem(PLAN_KEY, h); out.plan = out.plan || canon(ASAL) !== h; }
       else out.changed = true;
       M.recs[r.k] = { h, t: r.t };
     }

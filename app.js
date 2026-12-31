@@ -1,5 +1,6 @@
 'use strict';
 let C = cleanC(readJSON(CKEY)) || emptyC();
+pasang(C.ubah); S = load();   // S disemak semula dengan plan yang dah diubah
 
 /* ---------- Alat ---------- */
 const $ = id => document.getElementById(id);
@@ -20,7 +21,7 @@ const ICONS = {
   kiri: 'M15 5l-7 7 7 7', kanan: 'M9 5l7 7-7 7', tutup: 'M6 6l12 12M18 6L6 18', tambah: 'M12 5v14M5 12h14', cek: 'M5 13l5 5L19 7',
   utama: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z', belanja: 'M5 20v-7M12 20V4M19 20v-11', bil: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   tabung: 'M8 4h8v3H8zM8 7c-2 1-3 3-3 5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6c0-2-1-4-3-5M5 14h14', cabaran: 'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8',
-  data: 'M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c0-4 3-6 7-6s7 2 7 6', kalendar: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', dompet: 'M4 7h15v12H4zM4 7l11-3v3M19 11h-4a2 2 0 0 0 0 4h4', kunci: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
+  ubah: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', data: 'M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c0-4 3-6 7-6s7 2 7 6', kalendar: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', dompet: 'M4 7h15v12H4zM4 7l11-3v3M19 11h-4a2 2 0 0 0 0 4h4', kunci: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
   amaran: 'M12 4l9 16H3zM12 10v4M12 17v.5', daun: 'M12 20v-9M12 13C6 13 4 9 4 5c5 0 8 3 8 8zM12 16c5 0 8-3 8-7-5 0-8 3-8 7z',
   makan: 'M7 3v7M4.500 3v4a2.500 2.500 0 0 0 5 0V3M7 10v11M17 3c-2 1-3 4-3 7 0 2 1 3 3 3zM17 13v8', minum: 'M6 8h12l-1.500 13h-9zM5 8h14M12 8l2-5h3', minyak: 'M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M8 8h3M14 11h2a1 1 0 0 1 1 1v4a1.500 1.500 0 0 0 3 0V9l-3-3',
   kedai: 'M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1', hiburan: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 7v10', lain: 'M6 12h.5M12 12h.5M18 12h.5',
@@ -56,6 +57,7 @@ function toast(msg, label, fn) {
 /* ---------- Simpan ---------- */
 let syncTimer;
 function save() {
+  pasang(C.ubah);
   try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(CKEY, JSON.stringify(C)); $('nostore').hidden = true; }
   catch { $('nostore').hidden = false; }
   render();
@@ -231,7 +233,7 @@ function moveGoal(id, out) {
     } });
 }
 function dropGoal(id) {
-  commit(() => { for (const a in C.adds) if (C.adds[a].g === id) delete C.adds[a]; delete C.goals[id]; }, L('Tabung dibuang. Duitnya kekal dalam Kunci.', 'Jar removed. The money stays in Locked.'));
+  commit(() => { for (const a in C.adds) if (C.adds[a].g === id) delete C.adds[a]; delete C.goals[id]; stopTrip(C.ubah, id, today()); }, L('Tabung dibuang. Duitnya kekal dalam Kunci.', 'Jar removed. The money stays in Locked.'));
 }
 function newWant() {
   const t = today();
@@ -280,7 +282,7 @@ function billRow(b, t) {
 
 /* ---------- Halaman ---------- */
 let warnOpen = false;
-const PAGES = { utama: [() => L('Utama', 'Home'), viewHome], belanja: [() => L('Belanja', 'Spending'), viewSpend], bil: [() => L('Bil', 'Bills'), viewBills], tabung: [() => L('Tabung', 'Jars'), viewJars], cabaran: [() => L('Cabaran', 'Challenges'), viewDuels], data: [() => 'Data', viewData] };
+const PAGES = { utama: [() => L('Utama', 'Home'), viewHome], belanja: [() => L('Belanja', 'Spending'), viewSpend], bil: [() => L('Bil', 'Bills'), viewBills], tabung: [() => L('Tabung', 'Jars'), viewJars], cabaran: [() => L('Cabaran', 'Challenges'), viewDuels], data: [() => 'Data', viewData], ubah: [() => L('Ubah plan', 'Edit plan'), viewPlan] };
 // Alamat: #halaman, #belanja/2027-01-10 untuk satu minggu, #belanja/simpanan atau #belanja/kunci untuk satu akaun.
 const weekAt = () => location.hash.split('/')[1];
 const page = () => { const h = location.hash.slice(1).split(/[/?]/)[0]; return h in PAGES ? h : 'utama'; };
@@ -293,7 +295,7 @@ function daySheet(t) {
   const d = dayNow(t), a = allowance(t), list = daySpends(d), c = sum(list), bills = BILLS.filter(b => b.d === d), w = weekOf(d), now = d === t;
   const sheet = (title, big, ...notes) => el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, title), big, notes,
     bills.map(b => { const paid = S.paid[b.id]; return p(paid || d >= t ? '' : 'lepas', `${b.n} ${rm(b.c)} ${paid ? L('dah dibayar', 'paid') : d < t ? L('belum dibayar', 'not paid yet') : now ? L('kena bayar hari ini', 'due today') : L('kena bayar', 'due')}`); }),
-    AUTO.filter(x => x.d === d && x.k === 'elaun').map(x => p('', L(`${x.n} ${rm(x.c)}`, `Allowance in ${rm(x.c)}`))));
+    AUTO.filter(x => x.d === d && x.k === 'elaun').map(x => p('', L(`${x.n} ${rm(x.c)}`, x.src && x.src !== 'asal' ? `${x.n} ${rm(x.c)}` : `Allowance in ${rm(x.c)}`))), AUTO.filter(x => x.d === d && x.k === 'simpan').map(x => p('', L(`Pindah ${rm(-x.c)} ke Kunci untuk ${x.n}.`, `Move ${rm(-x.c)} to Locked for ${x.n}.`))));
   if (now && !a) return el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, t > END ? L('Plan dah tamat', 'The plan has ended') : L('Plan belum bermula', 'The plan has not started')), p('', t > END ? L(`Tempoh plan tamat pada ${dm(END)}. Tengok pelekat kau dalam Cabaran.`, `The plan ended on ${dm(END)}. See your stickers in Challenges.`) : L(`Mula catat pada ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`, `Start logging on ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`)));
   if (now) return sheet(L('Boleh belanja hari ini', 'You can spend today'), bigMoney(a.can), p('', a.left < 0 ? L(`Dah terlebih ${rm(-a.left)} daripada bajet minggu ini.`, `${rm(-a.left)} over this week's budget.`)
     : a.over ? L(`Lebih ${rm(a.over)} hari ini. Baki minggu ${rm(a.left)}.`, `${rm(a.over)} over today. ${rm(a.left)} left this week.`) : L(`Tinggal ${rm(a.left)} untuk ${a.days} hari.`, `${rm(a.left)} left for ${many(a.days, 'day')}.`)),
@@ -332,10 +334,10 @@ function pickDay(m) {
   const t = today(), d = inPlan(dayNow(t)), was = m && $('dlg').querySelector('.mod [aria-pressed=true]')?.dataset.k.slice(5), old = m && Gerak.before($('dlg')); m = m || monthOf(d);
   open(el('div', { className: 'pop' }, dialogHead(L('Pilih hari', 'Pick a day')), monthTabs(m, pickDay), monthGrid(t, m, { sel: d, pick: x => { shut(); goDay(x); } }),
     el('div', { className: 'petunjuk' }, el('span', {}, el('i', { className: 'p-bil' }), L('Bil belum dibayar', 'Bill not paid')), el('span', {}, el('i', { className: 'p-lunas' }), L('Dah dibayar', 'Paid')))));
-  focusKey('bulan' + m);
+  focusKey('bulan' + m); $('dlg').querySelector('.banyak [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   if (old) { Gerak.segment($('dlg'), old); Gerak.slide($('dlg').querySelector('.cal'), Math.sign(m.localeCompare(was))); }
 }
-const monthTabs = (m, go) => el('div', { className: 'mod', role: 'group', 'aria-label': L('Pilih bulan', 'Pick a month') }, PLAN_MONTHS.map(k => btn(MONTHS[+k.slice(5) - 1], () => go(k), '', { 'aria-pressed': String(k === m), 'data-k': 'bulan' + k })));
+const monthTabs = (m, go, all = planMonths()) => el('div', { className: 'mod' + (all.length > 5 ? ' banyak' : ''), role: 'group', 'aria-label': L('Pilih bulan', 'Pick a month') }, all.map(k => btn(MONTHS[+k.slice(5) - 1] + (k.slice(0, 4) !== all[0].slice(0, 4) ? ' ' + k.slice(2, 4) : ''), () => go(k), '', { 'aria-pressed': String(k === m), 'data-k': 'bulan' + k })));
 function warnCard(t) {
   if (t >= END) return null;
   const { spells, min, from } = lowSpells(t);
@@ -360,6 +362,7 @@ const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x
 function viewHome(t) {
   const late = overdue(t).list, next = late.length ? late.slice(0, 2) : BILLS.filter(b => b.d >= t && !S.paid[b.id]).slice(0, 2), last = spendsIn(PLAN.first, t).filter(x => !x.b).slice(0, 4);
   return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), accounts(t)),
+    card('c12 row salin', p('', L('Ada perubahan atau nak trip?', 'Something changed, or a trip coming?')), link(L('Ubah plan', 'Edit plan'), 'ubah', 'btn small', { 'data-k': 'ke-ubah' })),
     syncErr && card('c12 row', p('bad', syncErr), btn(L('Cuba lagi', 'Try again'), sync, 'text', { 'data-k': 'sync2' })),
     part('c5', late.length ? L(`${late.length} bil lewat`, `${many(late.length, 'late bill')}`) : L('Bil seterusnya', 'Next bills'), link(L('Semua bil', 'All bills'), 'bil'), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', L('Semua bil dalam plan dah dibayar.', 'All bills in the plan are paid.'))),
     part('c7', L('Belanja terkini', 'Recent spending'), link(L('Semua', 'All'), 'belanja', 'text', { 'aria-label': L('Semua belanja', 'All spending') }), last.length ? el('ul', { className: 'list' }, last.map(x => spendRow(x, dayText(x.d, t)))) : p('muted', L('Belum ada belanja dicatat. Tekan Catat untuk mula.', 'Nothing logged yet. Tap Log to start.'))),
@@ -421,8 +424,8 @@ function viewBills(t) {
   const due = l => sum(l.filter(b => !S.paid[b.id]));
   const group = (title, list, cls = '', none) => card(cls, head(title, el('b', { className: 'amt' }, due(list) ? rm(due(list)) : '')), list.length ? el('ul', { className: 'list' }, list.map(b => billRow(b, t))) : p('muted', none));
   const later = (k, title, list) => card('lipat', fold(k, [title, due(list) ? el('span', { className: 'muted' }, rm(due(list))) : ''], el('ul', { className: 'list' }, list.map(b => billRow(b, t)))));
-  return el('div', { className: 'grid two' }, el('div', { className: 'grid' }, late.list.length > 0 && group(L('Bil lewat', 'Late bills'), late.list, 'coral'), group(L('14 hari akan datang', 'Next 14 days'), next, '', L('Tiada bil dalam 14 hari ini.', 'No bills in the next 14 days.'))),
-    el('div', { className: 'grid' }, far.length > 0 && later('jauh', L(`Selepas itu, ${far.length} bil`, `After that, ${many(far.length, 'bill')}`), far), done.length > 0 && later('selesai', L(`Dah selesai, ${done.length} bil`, `Done, ${many(done.length, 'bill')}`), done)));
+  return el('div', { className: 'grid' }, card('row salin', p('', L('Bil bertambah atau berubah?', 'A new or changed bill?')), link(L('Ubah bil', 'Edit bills'), 'ubah', 'btn small ghost', { 'data-k': 'ke-ubah' })), el('div', { className: 'grid two' }, el('div', { className: 'grid' }, late.list.length > 0 && group(L('Bil lewat', 'Late bills'), late.list, 'coral'), group(L('14 hari akan datang', 'Next 14 days'), next, '', L('Tiada bil dalam 14 hari ini.', 'No bills in the next 14 days.'))),
+    el('div', { className: 'grid' }, far.length > 0 && later('jauh', L(`Selepas itu, ${far.length} bil`, `After that, ${many(far.length, 'bill')}`), far), done.length > 0 && later('selesai', L(`Dah selesai, ${done.length} bil`, `Done, ${many(done.length, 'bill')}`), done))));
 }
 
 function viewJars(t) {
@@ -434,7 +437,7 @@ function viewJars(t) {
     ids.length > 0 && el('div', { className: 'jars' }, ids.map(id => {
       const g = C.goals[id], have = saved(id), x = goalPace(id, t);
       return card('', el('div', { className: 'jar' }, jarNow(id, have / g.c), el('div', { style: 'min-width:0' }, el('h2', { style: 'overflow-wrap:anywhere' }, g.n), money(have), p('muted', L(`daripada ${rm(g.c)}`, `of ${rm(g.c)}`)),
-        p('', !x.left ? L('Dah cukup.', 'Target reached.') : x.late ? L(`Tarikh dah lepas. Kurang ${rm(x.left)}.`, `The date has passed. ${rm(x.left)} short.`) : x.week ? L(`${rm(x.week)} seminggu sampai ${dm(g.by)}`, `${rm(x.week)} a week until ${dm(g.by)}`) : L(`Kurang ${rm(x.left)}`, `${rm(x.left)} to go`)))),
+        p('', !x.left ? L('Dah cukup.', 'Target reached.') : x.late ? L(`Tarikh dah lepas. Kurang ${rm(x.left)}.`, `The date has passed. ${rm(x.left)} short.`) : x.plan ? L(`${rm(x.week)} setiap Ahad, ikut plan`, `${rm(x.week)} every Sunday, as planned`) : x.week ? L(`${rm(x.week)} seminggu sampai ${dm(g.by)}`, `${rm(x.week)} a week until ${dm(g.by)}`) : L(`Kurang ${rm(x.left)}`, `${rm(x.left)} to go`)))),
         el('div', { className: 'wrap acts' }, x.left > 0 && btn(L('Masukkan', 'Add money'), () => moveGoal(id), 'btn small ghost', { 'data-k': 'masuk' + id, 'aria-label': L('Masukkan duit ke ', 'Add money to ') + g.n }), fold('lagi' + id, L('Lagi', 'More'), el('div', { className: 'wrap' }, have > 0 && btn(L('Keluarkan', 'Take out'), () => moveGoal(id, true), 'text', { 'data-k': 'keluar' + id, 'aria-label': L('Keluarkan duit dari ', 'Take money out of ') + g.n }), btn(L('Ubah', 'Edit'), () => newGoal(id), 'text', { 'data-k': 'ubah' + id, 'aria-label': L('Ubah ', 'Edit ') + g.n }), btn(L('Buang', 'Remove'), () => dropGoal(id), 'text', { 'data-del': '', 'aria-label': L('Buang ', 'Remove ') + g.n })))));
     })),
     card('', head(L('Fikir dulu sebelum beli', 'Think before you buy'), btn(L('Tambah', 'Add'), newWant, 'text', { 'data-k': 'nak' })), p('muted', L('Letak barang di sini, tunggu beberapa hari, kemudian putuskan.', 'Put an item here, wait a few days, then decide.')),
@@ -468,7 +471,7 @@ function viewDuels(t) {
   return el('div', { className: 'grid two' }, el('div', { className: 'grid' },
     w && t >= PLAN.first ? card('', el('h2', {}, d ? DUELS[d].n : L('Pilih cabaran minggu ini', "Pick this week's challenge")), p('muted', d ? DUELS[d].how : L(`Untuk ${weekName(w)}. Satu sahaja.`, `For ${weekName(w)}. Only one.`)),
       d ? [track(r.now / r.goal, ''), p('', { menang: L('Menang! ', 'You won! '), kalah: L('Tak dapat minggu ini. Cuba lagi hari Ahad. ', 'Not this week. Try again on Sunday. '), jalan: '' }[missed.length ? 'jalan' : r.state], r.money ? L(`${rm(r.now)} daripada ${rm(r.goal)}`, `${rm(r.now)} of ${rm(r.goal)}`) : L(`${r.now} daripada ${r.goal}`, `${r.now} of ${r.goal}`)), missed.length > 0 && missedCard(missed), btn(L('Tukar cabaran', 'Change challenge'), () => commit(() => { delete C.duels[w.d]; }, L('Cabaran dibuang.', 'Challenge removed.')), 'text', { 'data-k': 'tukar' })]
-        : el('div', { className: 'duels' }, Object.entries(DUELS).map(([k, x]) => btn([el('b', {}, x.n), p('muted', x.how)], () => commit(() => { C.duels[w.d] = k; }, L('Cabaran bermula.', 'Challenge started.')), '', { 'data-k': 'duel' + k })))) : card('', el('h2', {}, L('Tiada cabaran sekarang', 'No challenge right now')), p('muted', t > END ? L('Plan dah tamat.', 'The plan has ended.') : L(`Cabaran pertama bermula ${dm(PLAN.first)}.`, `The first challenge starts on ${dm(PLAN.first)}.`))),
+        : el('div', { className: 'duels' }, Object.entries(DUELS).filter(([k]) => k !== 'enam' || w.b > 6000).map(([k, x]) => btn([el('b', {}, x.n), p('muted', x.how)], () => commit(() => { C.duels[w.d] = k; }, L('Cabaran bermula.', 'Challenge started.')), '', { 'data-k': 'duel' + k })))) : card('', el('h2', {}, L('Tiada cabaran sekarang', 'No challenge right now')), p('muted', t > END ? L('Plan dah tamat.', 'The plan has ended.') : L(`Cabaran pertama bermula ${dm(PLAN.first)}.`, `The first challenge starts on ${dm(PLAN.first)}.`))),
     card('stats', el('div', {}, el('p', { className: 'num' }, String(ws)), p('muted', L('minggu berturut bawah bajet', 'weeks in a row under budget'))), el('div', {}, el('p', { className: 'num' }, String(ls)), p('muted', L('hari berturut mencatat', 'days in a row logged')))),
     old.length > 0 && card('lipat', fold('lepas', L('Cabaran lepas', 'Past challenges'), el('ul', { className: 'list' }, old.map(x => el('li', {}, el('span', { className: 'grow' }, el('span', {}, DUELS[C.duels[x.d]].n), el('span', { className: 'muted' }, weekName(x))), el('b', {}, duel(x, C.duels[x.d], t).state === 'menang' ? L('Menang', 'Won') : L('Tak dapat', 'Missed')))))))),
     card('', head(L('Pelekat', 'Stickers'), el('span', { className: 'muted' }, L(`${all.filter(b => b.done).length} daripada ${all.length}`, `${all.filter(b => b.done).length} of ${all.length}`))), won.length ? stick(won) : p('muted', L('Belum ada pelekat.', 'No stickers yet.')), left.length > 0 && fold('pelekat', L(`Belum dapat, ${left.length} lagi`, `${left.length} more to earn`), stick(left))));
@@ -486,16 +489,17 @@ function download() {
 }
 // Fail lama (data asal sahaja) dan fail baru diterima. Satu bahagian rosak, seluruh fail ditolak.
 function readBackup(raw) {
+  const ubah = cleanC(raw?.ciri)?.ubah;
   if (raw?.app === KEY) { const s = checkBackup(raw, today()); return s && { s, c: null }; }
   if (raw?.app !== 'plan-simpanan-salinan-v2') return null;
-  const s = checkBackup(raw.asal, today()), c = cleanC(raw.ciri);
+  const s = cuba(ubah, () => checkBackup(raw.asal, today())), c = cleanC(raw.ciri);
   return s && c && PARTS.every(k => Object.keys(c[k]).length === Object.keys(raw.ciri[k] || {}).length) ? { s, c } : null;
 }
 async function importFile(f) {
   let next = null;
   try { next = readBackup(JSON.parse(await f.text())); } catch { /* bukan JSON */ }
   if (!next) return toast(L('Fail ini rosak atau bukan salinan plan simpanan. Data tak berubah.', 'This file is damaged or is not a savings plan backup. Your data has not changed.'));
-  const total = s => { const mine = S; S = s; const b = balances(today()); S = mine; return rm(b.belanja + b.simpanan + b.kunci); };
+  const total = s => { const mine = S; S = s; const b = cuba(s === next.s && next.c ? next.c.ubah : C.ubah, () => balances(today())); S = mine; return rm(b.belanja + b.simpanan + b.kunci); };
   open(el('div', { className: 'pop' }, dialogHead(L('Ganti data sekarang?', 'Replace current data?')), el('table', {}, el('thead', {}, el('tr', {}, ['', L('Sekarang', 'Current'), L('Salinan', 'Backup')].map(x => el('th', { scope: 'col' }, x)))), el('tbody', {},
     [[L('Jumlah hari ini', 'Total today'), total(S), total(next.s)], [L('Minggu diisi', 'Weeks filled in'), Object.keys(S.weeks).length, Object.keys(next.s.weeks).length], [L('Bil dibayar', 'Bills paid'), Object.keys(S.paid).length, Object.keys(next.s.paid).length], [L('Catatan belanja', 'Spending entries'), Object.keys(C.spends).length, next.c ? Object.keys(next.c.spends).length : L('Kekal', 'Kept')], [L('Tabung', 'Jars'), Object.keys(C.goals).length, next.c ? Object.keys(next.c.goals).length : L('Kekal', 'Kept')]].map(r => el('tr', {}, r.map(x => el('td', {}, String(x))))))),
     btn(L('Ganti dengan salinan', 'Replace with backup'), () => { shut(); commit(() => { S = next.s; if (next.c) C = next.c; }, L('Data dari salinan dah dibuka.', 'Data from the backup is open.')); }), btn(L('Kekalkan data sekarang', 'Keep current data'), shut, 'btn ghost')));
@@ -561,8 +565,8 @@ function render() {
     return void focusKey(key);
   }
   const item = (x, n, cls) => el('a', { href: '#' + x, className: cls, 'aria-current': x === k ? 'page' : null, 'data-k': 'nav-' + x }, icon(x), el('span', {}, n));
-  $('nav').replaceChildren(item('utama', L('Utama', 'Home')), item('belanja', L('Belanja', 'Spending')), btn([icon('tambah'), el('span', {}, L('Catat belanja', 'Log spending'))], () => logSpend(), 'tambah', { 'data-k': 'catat-nav' }), item('bil', L('Bil', 'Bills')), item('tabung', L('Tabung', 'Jars')), item('cabaran', L('Cabaran', 'Challenges'), 'lebar'), item('data', 'Data', 'lebar'));
-  const h = new Date().getHours(), d = dayNow(t), sub = k === 'cabaran' || k === 'data';
+  $('nav').replaceChildren(item('utama', L('Utama', 'Home')), item('belanja', L('Belanja', 'Spending')), btn([icon('tambah'), el('span', {}, L('Catat belanja', 'Log spending'))], () => logSpend(), 'tambah', { 'data-k': 'catat-nav' }), item('bil', L('Bil', 'Bills')), item('tabung', L('Tabung', 'Jars')), item('cabaran', L('Cabaran', 'Challenges'), 'lebar'), item('ubah', L('Ubah plan', 'Edit plan'), 'lebar'), item('data', 'Data', 'lebar'));
+  const h = new Date().getHours(), d = dayNow(t), sub = ['cabaran', 'data', 'ubah'].includes(k);
   $('top').replaceChildren(...[sub && el('a', { href: '#utama', className: 'icon bulatan', 'aria-label': L('Balik ke Utama', 'Back to Home'), 'data-k': 'balik' }, icon('kiri')),
     el('div', { className: 'grow' }, el('h1', { id: 'title', tabIndex: -1 }, k === 'utama' ? L('Selamat ' + (h < 12 ? 'pagi' : h < 14 ? 'tengah hari' : h < 19 ? 'petang' : 'malam'), 'Good ' + (h < 12 ? 'morning' : h < 19 ? 'afternoon' : 'evening')) : PAGES[k][0]()), k === 'utama' && p('muted', `${dayName(d)}, ${+d.slice(8)} ${BULAN[+d.slice(5, 7) - 1]}`)),
     k === 'utama' && iconBtn('kalendar', L('Pilih hari dalam kalendar', 'Pick a day in the calendar'), () => pickDay(), 'bulatan'),
@@ -587,7 +591,7 @@ addEventListener('hashchange', () => {
   else if (!sameTab) scrollTo(0, 0);   // fokus kekal pada tab yang ditekan
   fromLink();
 });
-addEventListener('storage', e => { if (e.key === KEY || e.key === CKEY) { S = load(); C = cleanC(readJSON(CKEY)) || emptyC(); if (!$('dlg').open) render(); } });
+addEventListener('storage', e => { if (e.key === KEY || e.key === CKEY) { C = cleanC(readJSON(CKEY)) || emptyC(); pasang(C.ubah); S = load(); if (!$('dlg').open) render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!$('dlg').open) render(); sync(); } });
 addEventListener('online', sync);
 try { localStorage.setItem(KEY + '-uji', '1'); localStorage.removeItem(KEY + '-uji'); } catch { $('nostore').hidden = false; }

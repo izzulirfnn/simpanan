@@ -3,13 +3,13 @@
 const sunday = d => addDays(d, -DAYS.indexOf(dayName(d)));
 const inPlan = d => d < PLAN.first ? PLAN.first : d > END ? END : d;
 // Bulan pertama dibuang kalau harinya dah nampak dalam baris pertama bulan berikutnya.
-const PLAN_MONTHS = (() => {
+const planMonths = () => {
   const out = [];
   for (let m = PLAN.first.slice(0, 7); m <= END.slice(0, 7); m = addDays(m + '-28', 5).slice(0, 7)) out.push(m);
   if (out[1] && PLAN.first >= sunday(out[1] + '-01')) out.shift();
   return out;
-})();
-const monthOf = d => { const m = inPlan(d).slice(0, 7); return PLAN_MONTHS.includes(m) ? m : PLAN_MONTHS[0]; };
+};
+const monthOf = d => { const m = inPlan(d).slice(0, 7); const all = planMonths(); return all.includes(m) ? m : all[0]; };
 
 // Jangkaan Simpanan setiap hari dari hari ini, peraturan sama dengan amaran (lowSpells).
 function ahead(t) {

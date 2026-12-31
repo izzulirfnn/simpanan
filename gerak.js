@@ -2,7 +2,7 @@
 // Gerakan: hanya selepas pengguna menekan sesuatu, dan hanya menunjukkan apa yang berubah.
 // Angka dan data sentiasa sudah betul sebelum gerakan bermula. Tiada gerakan bila app dibuka, sync, atau "kurang gerakan" dihidupkan.
 const Gerak = (() => {
-  const OUT = 'cubic-bezier(.2, 0, 0, 1)', INOUT = 'cubic-bezier(.77, 0, .175, 1)', ORDER = ['utama', 'belanja', 'bil', 'tabung', 'cabaran', 'data'];
+  const OUT = 'cubic-bezier(.2, 0, 0, 1)', INOUT = 'cubic-bezier(.77, 0, .175, 1)', ORDER = ['utama', 'belanja', 'bil', 'tabung', 'cabaran', 'ubah', 'data'];
   let acted = -1e9;
   for (const e of ['pointerup', 'click', 'keydown']) addEventListener(e, () => { acted = performance.now(); }, true);
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), on = () => !calm.matches && performance.now() - acted < 1000;

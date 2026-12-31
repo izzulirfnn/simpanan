@@ -1,15 +1,20 @@
 'use strict';
 // Kiraan duit. Sama dengan index.html yang asal. Semua duit dalam sen.
+// ASAL ialah plan asal dan tak pernah diubah. PLAN ialah ASAL campur ubahan pengguna (lihat pasang). Tanpa ubahan, PLAN === ASAL.
 const PLAN_KEY = 'plan-simpanan-plan';   // plan yang diterima melalui sync
-const PLAN = window.PLAN_SAYA || (() => { try { return JSON.parse(localStorage.getItem(PLAN_KEY)); } catch { return null; } })()
+const ASAL = window.PLAN_SAYA || (() => { try { return JSON.parse(localStorage.getItem(PLAN_KEY)); } catch { return null; } })()
   || { none: true, first: '2026-12-27', end: '2027-04-16', start: { d: '2026-12-26', simpanan: 0, kunci: 0 }, weeks: [], tx: [] };
 const KEY = 'plan-simpanan-v1';
 const BACKUP_KEY = 'plan-simpanan-salinan';   // tarikh salinan terakhir sahaja
 const MAX = 999999999;
-const LOW = 40000;
-const END = PLAN.end;
-const BILLS = PLAN.tx.filter(x => x.k === 'bil').map(x => ({ ...x, id: x.d + '|' + x.n, c: -x.c }));
-const AUTO = PLAN.tx.filter(x => x.k !== 'bil');   // duit mingguan dan elaun
+const HAD = 40000;
+let PLAN, LOW, END, BILLS, AUTO;   // AUTO: duit mingguan, elaun dan simpanan trip
+function guna(plan, low) {
+  PLAN = plan; LOW = low; END = plan.end;
+  BILLS = plan.tx.filter(x => x.k === 'bil').map(x => ({ ...x, id: x.id || x.d + '|' + x.n, c: -x.c }));
+  AUTO = plan.tx.filter(x => x.k !== 'bil');
+}
+guna(ASAL, HAD);
 
 /* ---------- Tarikh dan duit ---------- */
 const DAYS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
@@ -73,6 +78,56 @@ function load() {
   catch { return empty(); }
 }
 let S = load();
+
+/* ---------- Plan yang boleh diubah ---------- */
+// u: {had:{t,c}, tamat:{t,d}, 'bajet:tarikhAhad':{t,d,b}, 'item:id':{t,k,n,c,d,ulang?,to?,s?}, 'x:idKejadian':{t,n,c,d,off?,terus?}, 'simpan:...':{t,g,n,c,d,to}}
+const addMonths = (d, n) => {
+  const m = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + n, y = Math.floor(m / 12), k = String(m % 12 + 1).padStart(2, '0');
+  return `${y}-${k}-${String(Math.min(+d.slice(8), new Date(Date.UTC(y, m % 12 + 1, 0)).getUTCDate())).padStart(2, '0')}`;
+};
+// Hari yang sama seperti `day`, dalam bulan `od`.
+const sameDay = (od, day) => { const last = +addDays(addMonths(od.slice(0, 7) + '-01', 1), -1).slice(8); return od.slice(0, 8) + String(Math.min(+day.slice(8), last)).padStart(2, '0'); };
+const planEnd = u => u.tamat && u.tamat.d > ASAL.end ? u.tamat.d : ASAL.end;
+// Semua bil dan duit masuk selepas ubahan. od: tarikh asal, sr: siri bulanan yang sama, src: sumbernya.
+function semua(u) {
+  const end = planEnd(u), rows = ASAL.tx.filter(x => x.k !== 'pindah').map(x => ({ ...x, id: x.d + '|' + x.n, od: x.d, sr: x.k + '|' + x.n, src: 'asal' }));
+  for (const [k, v] of Object.entries(u)) if (v.t === 'item')
+    for (let i = 0, d = v.d; d <= end && d <= (v.to || end); d = addMonths(v.d, ++i)) {
+      rows.push({ d, n: v.n, k: v.k, c: v.k === 'bil' ? -v.c : v.c, id: k.slice(5) + '|' + d.slice(0, 7), od: d, sr: v.s || k, src: k, ulang: !!v.ulang });
+      if (!v.ulang) break;
+    }
+  const out = [], bawa = new Map();   // ubahan "ini dan seterusnya" dibawa ke bulan berikutnya
+  for (const r of rows.sort((a, b) => a.od < b.od ? -1 : a.od > b.od ? 1 : 0)) {
+    const own = u['x:' + r.id], key = r.sr + '>' + r.src;
+    if (own?.terus) bawa.set(key, own);
+    const v = own || bawa.get(key);
+    if (!v) { out.push(r); continue; }
+    if (v.off) continue;
+    out.push({ ...r, n: v.n, c: r.c < 0 ? -v.c : v.c, d: own ? v.d : sameDay(r.od, v.d) });
+  }
+  return out;
+}
+function susun(u) {
+  const end = planEnd(u), steps = Object.values(u).filter(v => v.t === 'bajet').sort((a, b) => a.d < b.d ? -1 : 1), weeks = [];
+  let base = ASAL.weeks[0];
+  for (let d = ASAL.weeks[0].d, i = 0; d <= end; d = addDays(d, 7), i++) {
+    base = ASAL.weeks[i] || base;
+    const step = steps.filter(v => v.d <= d).pop(), b = step ? step.b : base.b, s = addDays(d, 6);
+    weeks.push({ d, s: s < end ? s : end, b, p: Math.min(base.p, b) });
+  }
+  const tx = semua(u).filter(x => x.d <= end);
+  for (const w of weeks) {
+    const x = ASAL.tx.find(x => x.k === 'pindah' && x.d === w.d);
+    if (x || w.d > ASAL.end) tx.push({ d: w.d, n: 'Pindah ke Belanja', k: 'pindah', c: -w.b });
+    for (const v of Object.values(u)) if (v.t === 'simpan' && v.d <= w.d && w.d <= v.to) tx.push({ d: w.d, n: v.n, k: 'simpan', c: -v.c });
+  }
+  return { ...ASAL, end, weeks, tx: tx.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0) };
+}
+function pasang(u) {
+  if (ASAL.none || !u || !Object.keys(u).length) return guna(ASAL, HAD);
+  guna(susun(u), u.had ? u.had.c : HAD);
+}
+
 /* ---------- Kiraan ---------- */
 const weekOf = d => PLAN.weeks.find(w => d >= w.d && d <= addDays(w.d, 6));
 const logged = w => w.d in S.weeks;
@@ -107,6 +162,7 @@ function balances(d) {
   const as = anchor('simpanan', d), ak = anchor('kunci', d), w = weekOf(d);
   let simpanan = simpananSince(as, d), kunci = ak.v;
   for (const x of PLAN.weeks) if (x.s > ak.date && x.s <= d && swept(x, d)) kunci += leftOf(x);
+  for (const x of AUTO) if (x.k === 'simpan' && x.d > ak.date && x.d <= d) kunci -= x.c;
   if (d >= END) {
     if (as.date < END) simpanan -= finalMove(d);
     if (ak.date < END) kunci += finalMove(d);
@@ -150,7 +206,7 @@ function needBackup(last, t) {
 }
 function planned(d) {
   let simpanan = PLAN.start.simpanan, kunci = PLAN.start.kunci;
-  for (const x of PLAN.tx) if (x.d <= d) simpanan += x.c;
+  for (const x of PLAN.tx) if (x.d <= d) { simpanan += x.c; if (x.k === 'simpan') kunci -= x.c; }
   for (const w of PLAN.weeks) if (w.s <= d) kunci += w.b - w.p;
   if (d >= END) { kunci += simpanan; simpanan = 0; }
   return { simpanan, kunci };
