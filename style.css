@@ -218,3 +218,16 @@ dialog[open], dialog[open]::backdrop { opacity: 1; transition-duration: .24s; } 
   .btn:hover, .tambah:hover { filter: brightness(1.12); } .ghost:hover, .duels button:hover, .cal button:enabled:hover:not(.now), .icon:enabled:hover, a.icon:hover { background: var(--soft); } .hero .icon:enabled:hover, .hero .ghost:hover { background: rgb(255 255 255 / .14); }
   .pantas:enabled:hover .petak, a.pantas:hover .petak { background: color-mix(in srgb, var(--w) 26%, var(--surface)); } .pantas[aria-pressed=true]:hover .petak { background: var(--btn); } #nav a:hover:not([aria-current]), .akaun:hover { background: var(--soft); } .text:hover { text-decoration-thickness: 2px; }
 }
+
+/* Intro sebelum app. Biru laut yang sama dengan ikon; mod gelap lebih malap. */
+#intro { --dasar: #174458; --isi: #2B7A8C; position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; overflow: hidden; background: var(--dasar); color: #FFFFFD; touch-action: none; cursor: pointer; }
+#intro .air { position: absolute; inset: 0 0 -12%; background: var(--isi); will-change: transform; }
+#intro .air svg { transform-origin: 0 100%; position: absolute; left: 0; bottom: calc(100% - 1px); width: 200%; height: 28px; fill: var(--isi); }
+#intro .tengah { position: relative; display: grid; justify-items: center; gap: 20px; padding: 16px; text-align: center; }
+#intro .ayam { width: min(44vmin, 200px); aspect-ratio: 1; overflow: visible; }
+#intro .badan { transform-origin: 256px 420px; }
+#intro .gelang { position: absolute; top: 16px; width: min(44vmin, 200px); aspect-ratio: 1; border: 3px solid #EDC57C; border-radius: 50%; opacity: 0; }
+#intro .hujan, #intro .pancut { position: absolute; border-radius: 50%; background: #EDC57C; border: 3px solid #D3A255; }
+#intro .hujan { top: 0; } #intro .pancut { top: 72px; left: calc(50% - 26px); opacity: 0; }
+#intro p { position: relative; font-size: 28px; line-height: 34px; font-weight: 700; } #intro p span { display: block; }
+@media (prefers-color-scheme: dark) { #intro { --dasar: #0F2A36; --isi: #1C4E64; } }
