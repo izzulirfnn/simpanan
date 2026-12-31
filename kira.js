@@ -80,7 +80,8 @@ function load() {
 let S = load();
 
 /* ---------- Plan yang boleh diubah ---------- */
-// u: {had:{t,c}, tamat:{t,d}, 'bajet:tarikhAhad':{t,d,b}, 'item:id':{t,k,n,c,d,ulang?,to?,s?}, 'x:idKejadian':{t,n,c,d,off?,terus?}, 'simpan:...':{t,g,n,c,d,to}, 'trip:idTabung':{t,g,d,to,b,l,m,lama:[[d,b]]}}
+// u: {had:{t,c}, tamat:{t,d}, 'bajet:tarikhAhad':{t,d,b}, 'item:id':{t,k,n,c,d,ulang?,to?,s?}, 'x:idKejadian':{t,n,c,d,off?,terus?}, 'simpan:...':{t,g,n,c,d,to}, 'trip:idTabung:tarikh':{t,v:2,g,d,to,b,l,m,henti?}}
+// Bajet trip (b) hanya menurunkan bajet minggu d hingga to, jadi bajet asal kembali sendiri. Rekod v29 tiada v dan ada lama.
 const addMonths = (d, n) => {
   const m = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + n, y = Math.floor(m / 12), k = String(m % 12 + 1).padStart(2, '0');
   return `${y}-${k}-${String(Math.min(+d.slice(8), new Date(Date.UTC(y, m % 12 + 1, 0)).getUTCDate())).padStart(2, '0')}`;
@@ -108,11 +109,11 @@ function semua(u) {
   return out;
 }
 function susun(u) {
-  const end = planEnd(u), steps = Object.values(u).filter(v => v.t === 'bajet').sort((a, b) => a.d < b.d ? -1 : 1), weeks = [];
+  const end = planEnd(u), trips = Object.values(u).filter(v => v.t === 'trip' && v.v === 2), steps = Object.values(u).filter(v => v.t === 'bajet').sort((a, b) => a.d < b.d ? -1 : 1), weeks = [];
   let base = ASAL.weeks[0];
   for (let d = ASAL.weeks[0].d, i = 0; d <= end; d = addDays(d, 7), i++) {
     base = ASAL.weeks[i] || base;
-    const step = steps.filter(v => v.d <= d).pop(), b = step ? step.b : base.b, s = addDays(d, 6);
+    const step = steps.filter(v => v.d <= d).pop(), b = Math.min(step ? step.b : base.b, ...trips.filter(v => v.d <= d && d <= v.to).map(v => v.b)), s = addDays(d, 6);
     weeks.push({ d, s: s < end ? s : end, b, p: Math.min(base.p, b) });
   }
   const tx = semua(u).filter(x => x.d <= end);

@@ -361,7 +361,7 @@ const part = (cls, title, more, body) => el('section', { className: cls }, head(
 const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x.k), el('span', { className: 'grow' }, el('span', {}, nota(x) || CATS[x.k]), (x.n || when) && el('span', { className: 'muted' }, [x.n && CATS[x.k], when].filter(Boolean).join(', '))), el('span', { className: 'amt' }, rm(x.c)), del);
 function viewHome(t) {
   const late = overdue(t).list, next = late.length ? late.slice(0, 2) : BILLS.filter(b => b.d >= t && !S.paid[b.id]).slice(0, 2), last = spendsIn(PLAN.first, t).filter(x => !x.b).slice(0, 4);
-  return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), accounts(t)),
+  return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), accounts(t)), tripDue(t),
     card('c12 row salin', p('', L('Ada perubahan atau nak trip?', 'Something changed, or a trip coming?')), link(L('Ubah plan', 'Edit plan'), 'ubah', 'btn small', { 'data-k': 'ke-ubah' })),
     syncErr && card('c12 row', p('bad', syncErr), btn(L('Cuba lagi', 'Try again'), sync, 'text', { 'data-k': 'sync2' })),
     part('c5', late.length ? L(`${late.length} bil lewat`, `${many(late.length, 'late bill')}`) : L('Bil seterusnya', 'Next bills'), link(L('Semua bil', 'All bills'), 'bil'), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', L('Semua bil dalam plan dah dibayar.', 'All bills in the plan are paid.'))),

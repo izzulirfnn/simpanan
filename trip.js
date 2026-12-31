@@ -19,9 +19,10 @@ const budgetAt = d => { const w = PLAN.weeks.filter(w => w.d <= d); return (w[w.
 const Sundays = (from, to) => { const out = []; for (let d = from; d <= to; d = addDays(d, 7)) out.push(d); return out; };
 // Tetapkan bajet minggu demi minggu mulai from. fn(d, sekarang) memulangkan bajet minggu itu, dan perubahan yang sama digabungkan.
 function aturBajet(u, from, fn) {
-  const list = cuba(u, () => Sundays(from, addDays(END, 14)).map(d => [d, budgetAt(d)])).map(([d, was]) => [d, fn(d, was)]);
+  const polos = () => Object.fromEntries(Object.entries(u).filter(([, v]) => v.v !== 2));   // bajet tanpa trip
+  const list = cuba(polos(), () => Sundays(from, addDays(END, 14)).map(d => [d, budgetAt(d)])).map(([d, was]) => [d, fn(d, was)]);
   for (const k in u) if (u[k].t === 'bajet' && u[k].d >= from) delete u[k];
-  const base = cuba(u, () => list.map(([d]) => budgetAt(d)));
+  const base = cuba(polos(), () => list.map(([d]) => budgetAt(d)));
   let last = null;
   list.forEach(([d, b], i) => { if (b !== (last ?? base[i])) { u['bajet:' + d] = { t: 'bajet', d, b, at: Date.now() }; last = b; } });
 }
@@ -69,17 +70,19 @@ function extend(u, d, rows = []) {
 /* ---------- Pulihkan plan asal ---------- */
 // Yang dah berlaku kekal: minggu lepas, bil dibayar, duit masuk. Hanya hari akan datang balik kepada asal.
 function resetPlan(u, t) {
-  const next = nextSunday(t), was = budgetAt(t), all = semua(u), keep = all.filter(x => locked(x, t));
+  for (const g of new Set(Object.values(u).filter(v => v.t === 'trip' || v.t === 'simpan').map(v => v.g))) cabut(u, g, t);
+  const next = nextSunday(t), all = semua(u), keep = all.filter(x => locked(x, t));
   for (const k in u) {
     const v = u[k];
-    if (v.t === 'had' || v.t === 'x' || v.t === 'trip' || (v.t === 'bajet' && v.d >= next)) delete u[k];
-    else if (v.t === 'simpan') stopSaving(u, k, t);
+    if (v.t === 'had' || v.t === 'x' || (v.t === 'bajet' && v.d >= next)) delete u[k];
     else if (v.t === 'item') { const mine = keep.filter(x => x.src === k), last = mine.map(x => x.od).sort().pop(); if (!last) delete u[k]; else v.to = last; }
   }
   for (const x of keep) if (!semua(u).some(y => y.id === x.id && y.d === x.d && y.c === x.c && y.n === x.n)) u['x:' + x.id] = billOf(x);
+  // Yang asalnya jatuh pada masa lepas tapi dah dibuang atau dilewatkan: jangan hidupkan balik.
+  for (const y of semua(u)) if (y.d <= t && !keep.some(x => x.id === y.id)) { const x = all.find(x => x.id === y.id); if (!x) u['x:' + y.id] = { ...billOf(y), off: 1 }; else if (x.d !== y.d || x.c !== y.c || x.n !== y.n) u['x:' + y.id] = billOf(x); }
   if (t <= ASAL.end) delete u.tamat;
   const base = (ASAL.weeks.filter(w => w.d <= next).pop() || ASAL.weeks[0]).b;
-  if (was !== base) setBudget(u, next, base);
+  if (cuba(u, () => budgetAt(next)) !== base) setBudget(u, next, base);
 }
 // Hentikan pindahan mingguan ke Kunci. Minggu yang dah lepas kekal dalam kiraan.
 function stopSaving(u, k, t) {
@@ -123,18 +126,14 @@ function rates(m, n, need) {
   return best.parts;
 }
 // Satu cadangan: bajet b seminggu, dan simpanan yang Simpanan mampu. u0 ialah plan tanpa trip ini (lihat cabut).
-// trip: {id, n, c, d, have: dah ada dalam tabung, g: tambahan dari Kunci, l: kira lebihan bajet, had?: had Simpanan baru}
+// trip: {id, n, c, d, have: dah ada dalam tabung, g: tambahan dari Kunci, l: kira lebihan bajet}
 function tripAt(u0, trip, b, t) {
   const u = salin(u0), from = nextSunday(t), last = addDays(nextSunday(addDays(trip.d, -1)), -7), n = Math.floor(diff(from, last) / 7) + 1, mula = trip.have + trip.g;
-  if (trip.had !== undefined) u.had = { t: 'had', c: trip.had, at: Date.now() };
-  const lama = [];
-  for (const d of Sundays(from, last)) { const v = cuba(u0, () => budgetAt(d)); if (!lama.length || lama[lama.length - 1][1] !== v) lama.push([d, v]); }
-  aturBajet(u, from, (d, was) => d <= last ? b : was);
+  u[`trip:${trip.id}:${from}`] = { t: 'trip', v: 2, g: trip.id, d: from, to: last, b, l: trip.l ? 1 : 0, m: mula, at: Date.now() };
   const spare = trip.l ? cuba(u, () => lebihan(from, last, trip.d)) : 0;
   const parts = rates(room(u, from, n, t), n, Math.max(0, trip.c - mula - spare)), saved = parts.reduce((m, x) => m + x.s * x.n, 0), fund = mula + saved + spare;
   let d = from;
   for (const x of parts) { if (x.s) u['simpan:' + trip.id + ':' + d] = { t: 'simpan', g: trip.id, n: trip.n, c: x.s, d, to: addDays(d, (x.n - 1) * 7), at: Date.now() }; x.d = d; d = addDays(d, x.n * 7); }
-  u['trip:' + trip.id] = { t: 'trip', g: trip.id, d: from, to: last, b, l: trip.l ? 1 : 0, m: mula, lama, at: Date.now() };
   const o = outlook(u, t), short = Math.max(0, trip.c - fund);
   return { b, parts, n, from, last, saved, spare, fund, short, min: o.min, low: o.low, safe: !o.min || o.min.v >= o.low, u };
 }
@@ -144,13 +143,6 @@ function suggest(u0, trip, t) {
   for (let b = now; b > floor; b -= 500) all.push(tripAt(u0, trip, b, t));
   all.push(tripAt(u0, trip, Math.min(now, floor), t));
   return { now, best: all.find(x => !x.short && x.safe) || all.find(x => !x.short) || all[all.length - 1] };
-}
-// Had Simpanan tertinggi (kelipatan RM10.00) yang membuat trip cukup dengan bajet ini.
-function lowerLimit(u0, trip, b, t) {
-  let lo = 0, hi = Math.ceil(cuba(u0, () => LOW) / 1000) - 1;
-  if (hi < 0 || tripAt(u0, { ...trip, had: 0 }, b, t).short) return null;
-  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (tripAt(u0, { ...trip, had: m * 1000 }, b, t).short) hi = m - 1; else lo = m; }
-  return lo * 1000;
 }
 // Plan yang cukup panjang untuk tarikh d. Kalau perlu disambung, bil dan duit masuk bulanan dianggap sama.
 function panjang(u0, d) {
@@ -162,28 +154,41 @@ function panjang(u0, d) {
 const tryDates = t => Array.from({ length: 78 }, (_, i) => addDays(nextSunday(t), i * 7 + 8));
 
 /* ---------- Trip yang dah disimpan ---------- */
-// Rekod trip. Trip dari v28 tiada rekod, jadi ia dibina daripada pindahan dan tabungnya.
+// Rekod terkini trip. Trip dari v28 tiada rekod, jadi ia dibina daripada pindahan dan tabungnya.
 function tripRec(u, id) {
-  if (u['trip:' + id]) return u['trip:' + id];
+  const all = Object.values(u).filter(v => v.t === 'trip' && v.g === id).sort((a, b) => a.d < b.d ? 1 : -1);
+  if (all.length) return all[0];
   const l = Object.values(u).filter(v => v.t === 'simpan' && v.g === id).sort((a, b) => a.d < b.d ? -1 : 1);
   if (!l.length) return null;
   const g = C.goals[id], d = l[0].d, m = g ? Object.values(C.adds).filter(a => a.g === id && Math.abs(a.at - g.at) < 1000).reduce((s, a) => s + a.c, 0) : 0;
   return cuba(u, () => ({ g: id, d, to: l[l.length - 1].to, b: budgetAt(d), l: 0, m, lama: [[d, budgetAt(addDays(d, -7))]], v28: true }));
 }
-const activeTrip = (id, t) => { const r = tripRec(C.ubah, id); return r && r.to >= t ? r : null; };
-// Buang trip daripada plan: pindahan akan datang berhenti, dan bajet yang ditukar untuk trip balik kepada asal.
-function cabut(u, id, t) {
-  const r = tripRec(u, id), next = nextSunday(t);
-  for (const k in u) if (u[k].t === 'simpan' && u[k].g === id) stopSaving(u, k, t);
-  delete u['trip:' + id];
-  if (!r || (r.to < next && !r.v28)) return;
-  aturBajet(u, next, (d, was) => was !== r.b || (d > r.to && !r.v28) ? was : (r.lama.filter(x => x[0] <= d).pop() || r.lama[0])[1]);
+// Trip aktif sampai tarikhnya, bukan sampai pindahan terakhir, supaya kekurangan pada minggu akhir masih nampak.
+const activeTrip = (id, t) => { const r = tripRec(C.ubah, id), by = C.goals[id]?.by; return !r || r.henti ? null : (r.v28 ? r.to > t : t <= (by > r.to ? by : r.to)) ? r : null; };
+// Rekod v29 menulis bajet terus ke dalam plan. Tukar kepada rekod v2, yang terbaru dahulu, supaya setiap trip berdiri sendiri.
+function naikTaraf(u, t) {
+  const next = nextSunday(t), old = Object.entries(u).filter(([, v]) => v.t === 'trip' && v.v !== 2).sort((a, b) => b[1].at - a[1].at);
+  for (const [k, r] of old) {
+    if (r.to >= next) aturBajet(u, next, (d, was) => was !== r.b || d > r.to ? was : (r.lama.filter(x => x[0] <= d).pop() || r.lama[0])[1]);
+    const { lama, ...v } = r; delete u[k]; u[`trip:${r.g}:${r.d}`] = { ...v, v: 2 };
+  }
 }
-// Berapa kurang tabung ini berbanding plan. Ada dua hari kelonggaran selepas setiap Ahad.
-function behind(id, t) {
+// Buang trip daripada plan: pindahan akan datang berhenti, dan bajet balik kepada asal. Minggu yang dah lepas kekal.
+function cabut(u, id, t) {
+  naikTaraf(u, t);
+  const r = tripRec(u, id), next = nextSunday(t), last = addDays(next, -7);
+  for (const k in u) {
+    const v = u[k]; if (v.g !== id) continue;
+    if (v.t === 'simpan') stopSaving(u, k, t);
+    else if (v.t === 'trip') { if (v.d > last) delete u[k]; else { v.henti = 1; if (v.to > last) v.to = last; } }
+  }
+  if (r?.v28) aturBajet(u, next, (d, was) => was === r.b ? r.lama[0][1] : was);
+}
+// Berapa kurang tabung ini berbanding plan sebelum hari cut. Biasanya ada dua hari kelonggaran selepas setiap Ahad.
+function behind(id, t, cut = addDays(t, -1)) {
   const r = activeTrip(id, t); if (!r) return 0;
-  const cut = addDays(t, -2); let due = r.m;
-  for (const v of Object.values(C.ubah)) if (v.t === 'simpan' && v.g === id && v.to >= r.d) for (let d = v.d; d <= v.to && d <= cut; d = addDays(d, 7)) if (d >= r.d) due += v.c;
-  if (r.l) due += lebihan(r.d, r.to, cut);
+  let due = r.m;
+  for (const v of Object.values(C.ubah)) if (v.t === 'simpan' && v.g === id) for (let d = v.d; d <= v.to && d < cut; d = addDays(d, 7)) if (d >= r.d) due += v.c;
+  if (r.l) due += lebihan(r.d, r.to, C.goals[id].by < cut ? C.goals[id].by : cut);
   return Math.max(0, due - saved(id));
 }

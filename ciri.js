@@ -16,7 +16,7 @@ const UBAH = {
   item: v => ['bil', 'elaun'].includes(v.k) && isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && (v.to === undefined || isDate(v.to)) && (v.s === undefined || isText(v.s, 80)),
   x: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d),
   simpan: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && isDate(v.to) && isText(v.g, 40),
-  trip: v => isText(v.g, 40) && isDate(v.d) && isDate(v.to) && isAmt(v.b) && isSen(v.m) && Array.isArray(v.lama) && v.lama.length > 0 && v.lama.length < 200 && v.lama.every(x => Array.isArray(x) && isDate(x[0]) && isAmt(x[1])),
+  trip: v => isText(v.g, 40) && isDate(v.d) && isDate(v.to) && isAmt(v.b) && isSen(v.m) && (v.v === 2 || Array.isArray(v.lama) && v.lama.length > 0 && v.lama.length < 200 && v.lama.every(x => Array.isArray(x) && isDate(x[0]) && isAmt(x[1]))),
 };
 const VALID = {
   spends: v => isDate(v?.d) && isAmt(v.c) && v.k in CATS && isText(v.n, 60) && Number.isFinite(v.at),
