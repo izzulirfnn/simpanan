@@ -1,5 +1,5 @@
 'use strict';
-// Intro: hujan syiling, enam masuk ayam tabung makin laju, skrin penuh sikit-sikit, ayam melompat dan syiling memancut, kemudian terbuka ke app. Sekali sehari pada setiap peranti.
+// Intro: hujan syiling, enam masuk ayam tabung makin laju, skrin penuh sikit-sikit, ayam melompat dan syiling memancut, kemudian terbuka ke app. Setiap kali app dibuka (pengguna minta, 2 Jan 2027).
 // Hiasan sahaja: app dan data siap di belakangnya. Tekan di mana-mana atau apa-apa kekunci untuk langkau.
 // Tak keluar bila "kurangkan gerakan" hidup, atau bila app dibuka terus ke satu halaman (contohnya borang dari notifikasi bank).
 // Bunyi dijana di sini, tiada fail. Masa (ms) sama dengan gerakan. Kalau pelayar tak benarkan bunyi automatik, intro jalan senyap.
@@ -39,13 +39,11 @@ function mainBunyi(jatuh, akhir) {
   c.onstatechange = cuba; c.resume().then(cuba, () => {}); cuba();
   return { tutup: henti };
 }
-(() => {
-  const KUNCI = 'plan-simpanan-intro', TAMAT = 3100, n = new Date(), hari = [n.getFullYear(), n.getMonth() + 1, n.getDate()].join('-');
+function mainIntro() {
+  const TAMAT = 3100;
   let en = false, senyap = false;
-  try {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !['', '#', '#utama'].includes(location.hash) || localStorage.getItem(KUNCI) === hari) return;
-    localStorage.setItem(KUNCI, hari); en = localStorage.getItem('plan-simpanan-bahasa') === 'en'; senyap = localStorage.getItem('plan-simpanan-bunyi') === 'tutup';
-  } catch { return; }
+  if (document.getElementById('intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { en = localStorage.getItem('plan-simpanan-bahasa') === 'en'; senyap = localStorage.getItem('plan-simpanan-bunyi') === 'tutup'; } catch { /* tiada storan */ }
   const box = document.createElement('div');
   box.id = 'intro'; box.setAttribute('aria-hidden', 'true');
   box.innerHTML = `${'<i class="hujan"></i>'.repeat(14)}<div class="air"><svg viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 20Q75 0 150 20T300 20T450 20T600 20T750 20T900 20T1050 20T1200 20V41H0Z"/></svg></div>
@@ -61,9 +59,9 @@ function mainBunyi(jatuh, akhir) {
   const metas = [...document.querySelectorAll('meta[name=theme-color]')], warna = metas.map(m => m.content);
   const latar = getComputedStyle(box).backgroundColor; metas.forEach(m => { m.content = latar; });   // bar atas telefon ikut warna intro
   let siap = false, bunyi = null;
-  const buang = () => { if (siap) return; siap = true; bunyi?.tutup(); box.remove(); metas.forEach((m, i) => { m.content = warna[i]; }); removeEventListener('keydown', langkau, true); };
+  const buang = () => { if (siap) return; siap = true; bunyi?.tutup(); box.remove(); metas.forEach((m, i) => { m.content = warna[i]; }); removeEventListener('keydown', langkau, true); removeEventListener('hashchange', langkau); };
   const langkau = () => { bunyi?.tutup(); go(box, [{ opacity: 1 }, { opacity: 0 }], 160); setTimeout(buang, 160); };
-  box.addEventListener('pointerdown', langkau); addEventListener('keydown', langkau, true);
+  box.addEventListener('pointerdown', langkau); addEventListener('keydown', langkau, true); addEventListener('hashchange', langkau);
   setTimeout(buang, TAMAT);   // tetap dibuang walaupun gerakan gagal
 
   const ayam = q('.ayam'), badan = q('.badan'), air = q('.air'), ombak = q('.air svg'), jatuh = [720, 950, 1140, 1300, 1430, 1540], paras = [86, 70, 52, 34, 16, -8], akhir = 1540;
@@ -99,4 +97,15 @@ function mainBunyi(jatuh, akhir) {
   if (!senyap) bunyi = mainBunyi(jatuh, akhir);
   go(q('p'), [{ opacity: 1 }, { opacity: 0 }], 160, 2380, 'ease-out');
   go(box, [c(jauh, 'cubic-bezier(.77, 0, .175, 1)'), { ...c(bulat), offset: .55 }, { ...c(bulat * 1.12, 'cubic-bezier(.6, 0, .9, .4)'), offset: .74 }, c(0)], 680, 2400, 'linear');
+}
+(() => {
+  if (['', '#', '#utama'].includes(location.hash)) mainIntro();
+  // Telefon biasanya simpan app di belakang, jadi menekan ikon tak memuat halaman semula. Keluar 1 minit atau lebih dikira buka semula.
+  // Keluar sekejap (contohnya tengok app bank) atau borang yang masih terbuka tak diganggu. Di laptop, menukar tab bukan membuka app.
+  let pergi = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { pergi = Date.now(); return; }
+    if (pergi && Date.now() - pergi >= 60000 && !document.querySelector('dialog[open]') && matchMedia('(pointer: coarse), (display-mode: standalone)').matches) mainIntro();
+    pergi = 0;
+  });
 })();

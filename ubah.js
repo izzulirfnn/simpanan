@@ -252,7 +252,47 @@ function ubahBahagi(v, x) {
 function masukList() {
   const l = masukAll().slice(0, 10); if (!l.length) return null;
   return fold('dah-dapat', L('Duit yang dah dapat', 'Money already in'), el('ul', { className: 'list' }, l.map(([k, v]) => el('li', {}, el('span', { className: 'grow' }, el('span', {}, v.n), el('span', { className: 'muted' }, tahun(v.d))), el('span', { className: 'amt' }, rm(v.c)),
-    btn(L('Buang', 'Remove'), () => commit(() => buangMasuk(k.slice(6)), L(`${v.n} dibuang.`, `${v.n} removed.`)), 'text', { 'data-k': 'buang-' + k, 'aria-label': L(`Buang ${v.n} ${tahun(v.d)}`, `Remove ${v.n} ${tahun(v.d)}`) })))));
+    btn(L('Buang', 'Remove'), () => !bajetCukup(v.w, v.b) ? toast(SEKAT()) : commit(() => buangMasuk(k.slice(6)), L(`${v.n} dibuang.`, `${v.n} removed.`)), 'text', { 'data-k': 'buang-' + k, 'aria-label': L(`Buang ${v.n} ${tahun(v.d)}`, `Remove ${v.n} ${tahun(v.d)}`) })))));
+}
+
+/* ---------- Pindah duit ---------- */
+const SEKAT = () => L('Duit ini dah dipindah keluar dari Belanja. Buang pindahan itu dahulu.', 'This money was already moved out of Spending. Remove that transfer first.');
+const NAMA = () => ({ belanja: L('Belanja', 'Spending'), simpanan: L('Simpanan', 'Savings'), kunci: L('Kunci', 'Locked') });
+// Mana-mana arah antara tiga akaun. Kesannya dikira dengan plan sebenar sebelum disimpan.
+function pindahForm() {
+  const t = today(), nama = NAMA(), pilihan = Object.entries(nama), depan = mingguTambah(t) !== weekOf(t), mula = AKAUN.find(a => ada(a, t)) || 'belanja';
+  const kesan = el('div', { className: 'kesan', role: 'status' }), baris = (n, c) => [el('dt', {}, n), el('dd', {}, el('b', {}, rm(c)))];
+  const lebih = (dari, max) => L(`Paling banyak ${rm(max)}.`, `The most is ${rm(max)}.`) + (dari === 'kunci' && reserved() > 0 ? L(` ${rm(reserved())} dalam Kunci dah ditanda untuk tabung.`, ` ${rm(reserved())} of Locked is set aside for jars.`) : '');
+  ask({ title: L('Pindah duit', 'Move money'), ok: L('Simpan', 'Save'), note: L('App hanya mencatat. Pindahkan juga duitnya dalam app bank.', 'The app only keeps a record. Move the money in your bank app too.'), fields: [
+    { id: 'dari', label: L('Dari', 'From'), type: 'chips', value: mula, options: pilihan },
+    { id: 'ke', label: L('Ke', 'To'), type: 'chips', value: AKAUN.find(a => a !== mula), options: pilihan },
+    { id: 'c', label: L('Jumlah', 'Amount'), type: 'rm', huge: true }], after: pindahList(t),
+  go: v => {
+    const max = ada(v.dari, t);
+    if (v.c > max) return { c: lebih(v.dari, max) };
+    shut(); commit(() => pindah(v.dari, v.ke, v.c, t), L(`${rm(v.c)} dipindah dari ${nama[v.dari]} ke ${nama[v.ke]}.`, `${rm(v.c)} moved from ${nama[v.dari]} to ${nama[v.ke]}.`));
+  } });
+  const form = document.querySelector('#dlg form'), dipilih = n => form.querySelector(`[name=${n}]:checked`).value;
+  form.querySelector('[type=submit]').before(kesan);
+  const kira = () => {
+    const dari = dipilih('dari');
+    // Akaun yang sama tak boleh jadi destinasi, jadi ia disembunyikan.
+    for (const i of form.querySelectorAll('[name=ke]')) i.closest('label').hidden = i.value === dari;
+    if (dipilih('ke') === dari) form.querySelector(`[name=ke][value=${AKAUN.find(a => a !== dari)}]`).checked = true;
+    const ke = dipilih('ke'), raw = $('d-c').value.trim(), c = raw ? readRM(raw).c || 0 : 0, max = ada(dari, t);
+    if (!c || c > max) return kesan.replaceChildren(p(c ? 'bad' : '', c ? lebih(dari, max) : max ? L(`${nama[dari]} ada ${rm(max)} yang boleh dipindah.`, `${nama[dari]} has ${rm(max)} you can move.`) : L(`Tiada duit ${nama[dari]} yang boleh dipindah.`, `There is no ${nama[dari]} money to move.`)));
+    const x = cuba({ ...C.ubah, 'pindah:cuba': pindahan(dari, ke, c, t) }, () => ({ b: balances(t), can: allowance(t)?.can, low: lowSpells(t).min, next: mingguTambah(t).b })), nanti = ke === 'belanja' && depan;
+    const sama = [dari, ke].filter(a => { if (a === 'belanja') return false; const y = anchor(a, t); return !y.first && y.date === t; }).map(a => nama[a]).join(L(' dan ', ' and '));
+    kesan.replaceChildren(...[p('', L('Selepas pindah', 'After moving')), el('dl', {}, baris(nama[dari], x.b[dari]), nanti ? baris(L('Bajet minggu depan', "Next week's budget"), x.next) : baris(nama[ke], x.b[ke]), !nanti && (dari === 'belanja' || ke === 'belanja') && baris(L('Boleh belanja hari ini', 'You can spend today'), x.can)),
+      dari === 'simpanan' && x.low.v < LOW && p('bad', L(`Simpanan dijangka jatuh ke ${lowText(x.low)}, bawah had ${rm(LOW)}.`, `Savings is expected to drop to ${lowText(x.low)}, below your ${rm(LOW)} limit.`)),
+      sama && p('', L(`Kau dah isi baki ${sama} hari ini. Kalau baki itu dah termasuk pindahan ini, jangan simpan lagi.`, `You already set the ${sama} balance today. If it includes this transfer, don't save it again.`))].filter(Boolean));
+  };
+  form.addEventListener('input', kira); kira();
+}
+function pindahList(t) {
+  const nama = NAMA(), l = Object.entries(C.ubah).filter(([, v]) => v.t === 'pindah').sort((a, b) => b[1].at - a[1].at).slice(0, 10); if (!l.length) return null;
+  return fold('dah-pindah', L('Pindahan lepas', 'Past transfers'), el('ul', { className: 'list' }, l.map(([k, v]) => { const n = L(`${nama[v.dari]} ke ${nama[v.ke]}`, `${nama[v.dari]} to ${nama[v.ke]}`); return el('li', {}, el('span', { className: 'grow' }, el('span', {}, n), el('span', { className: 'muted' }, dayText(v.d, t))), el('span', { className: 'amt' }, rm(v.c)),
+    btn(L('Buang', 'Remove'), () => { shut(); if (!bolehBuang(k.slice(7))) return toast(SEKAT()); commit(() => buangPindah(k.slice(7)), L(`Pindahan ${rm(v.c)} dibuang.`, `The ${rm(v.c)} transfer was removed.`)); }, 'text', { 'data-k': 'buang-' + k, 'aria-label': L(`Buang ${n}, ${rm(v.c)}, ${dayText(v.d, t)}`, `Remove ${n}, ${rm(v.c)}, ${dayText(v.d, t)}`) })); })));
 }
 
 /* ---------- Halaman ---------- */
@@ -285,6 +325,6 @@ function viewPlan(t) {
     card('lipat', fold('tetapan', L('Tetapan lain', 'Other settings'), el('ul', { className: 'list' },
       line(L('Had amaran Simpanan', 'Savings warning limit'), rm(LOW), btn(L('Ubah', 'Change'), limitForm, 'text', { 'data-k': 'u-had', 'aria-label': L('Ubah had amaran', 'Change the warning limit') })),
       line(L('Plan bersambung sendiri', 'The plan extends itself'), L(`Sekarang sampai ${tahun(END)}`, `Now until ${tahun(END)}`), btn(L('Sambung', 'Extend'), longerForm, 'text', { 'data-k': 'u-tamat', 'aria-label': L('Sambung plan', 'Extend the plan') })),
-      t <= ASAL.end && Object.values(u).some(v => !['salin', 'tamat', 'masuk'].includes(v.t)) && line(L('Plan asal', 'Original plan'), L('Masih disimpan', 'Still saved'), btn(L('Pulihkan', 'Restore'), resetForm, 'text', { 'data-k': 'u-asal', 'aria-label': L('Pulihkan plan asal', 'Restore the original plan') }))))),
+      t <= ASAL.end && Object.values(u).some(v => !['salin', 'tamat', 'masuk', 'pindah'].includes(v.t)) && line(L('Plan asal', 'Original plan'), L('Masih disimpan', 'Still saved'), btn(L('Pulihkan', 'Restore'), resetForm, 'text', { 'data-k': 'u-asal', 'aria-label': L('Pulihkan plan asal', 'Restore the original plan') }))))),
     t >= END && card('', p('muted', L('Plan dah tamat. Selepas sambung, isi baki sebenar supaya kiraan betul.', 'The plan has ended. After extending, set your real balances so the numbers are right.')))));
 }

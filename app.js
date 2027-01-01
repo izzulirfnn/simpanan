@@ -294,7 +294,7 @@ function bigMoney(c) { const n = Math.abs(c); return money(c, 'big' + (n >= 1000
 function daySheet(t) {
   const d = dayNow(t), a = allowance(t), list = daySpends(d), c = sum(list), bills = BILLS.filter(b => b.d === d), w = weekOf(d), now = d === t;
   const sheet = (title, big, ...notes) => el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, title), big, notes,
-    bills.map(b => { const paid = S.paid[b.id]; return p(paid || d >= t ? '' : 'lepas', `${b.n} ${rm(b.c)} ${paid ? L('dah dibayar', 'paid') : d < t ? L('belum dibayar', 'not paid yet') : now ? L('kena bayar hari ini', 'due today') : L('kena bayar', 'due')}`); }),
+    bills.filter(b => !now || S.paid[b.id]).map(b => { const paid = S.paid[b.id]; return p(paid || d >= t ? '' : 'lepas', `${b.n} ${rm(b.c)} ${paid ? L('dah dibayar', 'paid') : d < t ? L('belum dibayar', 'not paid yet') : L('kena bayar', 'due')}`); }),
     (PLAN.masuk || []).filter(x => x.d === d).map(x => p('', L(`${x.n} ${rm(x.c)} masuk`, `${x.n} ${rm(x.c)} in`))),
     AUTO.filter(x => x.d === d && x.k === 'elaun').map(x => p('', L(`${x.n} ${rm(x.c)}`, x.src && x.src !== 'asal' ? `${x.n} ${rm(x.c)}` : `Allowance in ${rm(x.c)}`))), AUTO.filter(x => x.d === d && x.k === 'simpan').map(x => p('', x.ke ? L(`Pindah ${rm(-x.c)} daripada ${x.n} ke Kunci.`, `Move ${rm(-x.c)} of ${x.n} to Locked.`) : L(`Pindah ${rm(-x.c)} ke Kunci untuk ${x.n}.`, `Move ${rm(-x.c)} to Locked for ${x.n}.`))));
   if (now && !a) return el('div', { id: 'sheet', className: 'sheet' }, el('h2', {}, t > END ? L('Plan dah tamat', 'The plan has ended') : L('Plan belum bermula', 'The plan has not started')), p('', t > END ? L(`Tempoh plan tamat pada ${dm(END)}. Tengok pelekat kau dalam Cabaran.`, `The plan ended on ${dm(END)}. See your stickers in Challenges.`) : L(`Mula catat pada ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`, `Start logging on ${dayName(PLAN.first)}, ${dm(PLAN.first)}.`)));
@@ -353,6 +353,11 @@ function warnCard(t) {
     p('', L(`Paling rendah pada ${dm(min.d)}. Tambahan itu cukup untuk kekal atas ${rm(LOW)}.`, `Lowest on ${dm(min.d)}. That top-up is enough to stay above ${rm(LOW)}.`)),
     el('ul', {}, spells.map(s => el('li', {}, (s.from === s.to ? dm(s.from) : L(`${dm(s.from)} hingga ${dm(s.to)}`, `${dm(s.from)} to ${dm(s.to)}`)) + L(`: paling rendah ${rm(s.min)}`, `: lowest ${rm(s.min)}`))))));
 }
+// Peringatan bil: hari ini, atau kalau tiada, esok. Hilang bila semua dah ditanda. Kad biru tak mengulang bil hari ini.
+function billCard(t) {
+  const due = d => BILLS.filter(b => b.d === d && !S.paid[b.id]), now = due(t), list = now.length ? now : due(addDays(t, 1)), n = list.length;
+  return n > 0 && card('row bilkad', el('p', {}, el('strong', {}, (now.length ? L('Hari ini', 'Today') : L('Esok', 'Tomorrow')) + `: ${L(`${n} bil`, many(n, 'bill'))}, ${rm(sum(list))}`), el('span', { className: 'muted' }, list.map(b => b.n).join(', '))), link(L('Semak bil', 'Check bills'), 'bil', 'btn small', { 'data-k': 'ke-bil' }));
+}
 const accountNote = (k, t) => {
   const b = balances(t), plan = planned(t), late = overdue(t).sum;
   return k === 'simpanan' ? heldForBills(t) ? L('Belum kosong sebab ada bil belum dibayar.', 'Not empty yet because a bill is not paid.') : late ? L(`Selepas bil lewat ${rm(b.simpanan - late)}.`, `After late bills ${rm(b.simpanan - late)}.`) : L(`Plan hari ini ${rm(plan.simpanan)}.`, `Plan for today ${rm(plan.simpanan)}.`)
@@ -362,14 +367,14 @@ const accountNote = (k, t) => {
 const MAKSUD = { '': () => L('Duit guna minggu ini.', 'Money to use this week.'), simpanan: () => L('Untuk bil dan bajet minggu depan.', 'For bills and next week\'s budget.'), kunci: () => L('Duit simpan. Jangan usik.', 'Money you keep. Leave it alone.') };
 function accounts(t) {
   const b = balances(t), one = (k, n, ic) => el('a', { href: '#belanja/' + k, className: 'card akaun', 'data-k': 'akaun-' + k }, el('span', { className: 'bulat' }, icon(ic)), el('span', {}, n), el('b', {}, rm(b[k])), el('span', {}, MAKSUD[k]()));
-  return el('section', { className: 'c5' }, head(L('Akaun', 'Accounts'), el('span', { className: 'muted' }, L(`Semua ${rm(b.belanja + b.simpanan + b.kunci)}`, `Total ${rm(b.belanja + b.simpanan + b.kunci)}`))), el('div', { className: 'dua' }, one('simpanan', L('Simpanan', 'Savings'), 'dompet'), one('kunci', L('Kunci', 'Locked'), 'kunci')),
+  return el('section', { className: 'c5' }, el('div', { className: 'row' }, el('div', {}, el('h2', {}, L('Akaun', 'Accounts')), p('muted', L(`Semua ${rm(b.belanja + b.simpanan + b.kunci)}`, `Total ${rm(b.belanja + b.simpanan + b.kunci)}`))), t >= PLAN.first && t < END && btn(L('Pindah', 'Move'), () => pindahForm(), 'btn small ghost', { 'data-k': 'pindah', 'aria-label': L('Pindah duit antara akaun', 'Move money between accounts') })), el('div', { className: 'dua' }, one('simpanan', L('Simpanan', 'Savings'), 'dompet'), one('kunci', L('Kunci', 'Locked'), 'kunci')),
     p('muted nota', L(`Belanja: duit guna minggu ini, tinggal ${rm(b.belanja)}. Dah dikira dalam Semua.`, `Spending: money to use this week, ${rm(b.belanja)} left. Already counted in the total.`)));
 }
 const part = (cls, title, more, body) => el('section', { className: cls }, head(title, more), el('div', { className: 'card' }, body));
 const spendRow = (x, when, del) => el('li', { 'data-k': 'sp' + x.id }, catIcon(x.k), el('span', { className: 'grow' }, el('span', {}, nota(x) || CATS[x.k]), (x.n || when) && el('span', { className: 'muted' }, [x.n && CATS[x.k], when].filter(Boolean).join(', '))), el('span', { className: 'amt' }, rm(x.c)), del);
 function viewHome(t) {
   const late = overdue(t).list, next = late.length ? late.slice(0, 2) : BILLS.filter(b => b.d >= t && !S.paid[b.id]).slice(0, 2), last = spendsIn(PLAN.first, t).filter(x => !x.b).slice(0, 4);
-  return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), accounts(t)), masukCard(t), t >= PLAN.first && t <= END && card('c12 row salin', p('', L('Dapat duit, contohnya Grab?', 'Got money, like from Grab?')), btn(L('Bahagikan', 'Split it'), () => dapatDuit(), 'btn small', { 'data-k': 'dapat' })), sambungCard(t), tripDue(t), !C.ubah.tamat?.baru && wantBackup(t) && backupCard(t),
+  return el('div', { className: 'grid home' }, el('div', { className: 'grid c5' }, heroCard(t), quick(t)), el('div', { className: 'grid c7' }, warnCard(t), billCard(t), accounts(t)), masukCard(t), t >= PLAN.first && t <= END && card('c12 row salin', p('', L('Dapat duit, contohnya Grab?', 'Got money, like from Grab?')), btn(L('Bahagikan', 'Split it'), () => dapatDuit(), 'btn small', { 'data-k': 'dapat' })), sambungCard(t), tripDue(t), !C.ubah.tamat?.baru && wantBackup(t) && backupCard(t),
     card('c12 row salin', p('', L('Ada perubahan atau nak trip?', 'Something changed, or a trip coming?')), link(L('Ubah plan', 'Edit plan'), 'ubah', 'btn small', { 'data-k': 'ke-ubah' })),
     syncErr && card('c12 row', p('bad', syncErr), btn(L('Cuba lagi', 'Try again'), sync, 'text', { 'data-k': 'sync2' })),
     part('c5', late.length ? L(`${late.length} bil lewat`, `${many(late.length, 'late bill')}`) : L('Bil seterusnya', 'Next bills'), link(L('Semua bil', 'All bills'), 'bil'), next.length ? el('ul', { className: 'list' }, next.map(b => billRow(b, t))) : p('muted', L('Semua bil dalam plan dah dibayar.', 'All bills in the plan are paid.'))),

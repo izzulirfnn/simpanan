@@ -10,6 +10,7 @@ const emptyC = () => ({ app: CKEY, ...Object.fromEntries(PARTS.map(p => [p, {}])
 const isText = (s, n) => typeof s === 'string' && s.length <= n;
 const isAmt = n => isSen(n) && n > 0 && n <= MAX;
 const isKe = k => [undefined, 'simpanan', 'kunci', 'separuh'].includes(k);
+const AKAUN = ['belanja', 'simpanan', 'kunci'];
 const UBAH = {
   had: v => isSen(v.c) && v.c <= MAX,
   tamat: v => isDate(v.d) && v.d <= addDays(ASAL.end, 36525),   // 100 tahun: app ini untuk dipakai selamanya
@@ -17,6 +18,8 @@ const UBAH = {
   bajet: v => isDate(v.d) && isAmt(v.b),
   // Duit tak tetap yang dah diterima: c jumlah, m kos, s ke Simpanan, k ke Kunci, b tambah belanja minggu w
   masuk: v => isText(v.n, 60) && !!v.n && isDate(v.d) && isDate(v.w) && isAmt(v.c) && [v.m, v.s, v.k, v.b].every(isSen) && v.m + v.s + v.k + v.b === v.c,
+  // Pindahan antara akaun pada hari d. w: minggu yang bajetnya berubah kalau Belanja terlibat.
+  pindah: v => AKAUN.includes(v.dari) && AKAUN.includes(v.ke) && v.dari !== v.ke && isAmt(v.c) && isDate(v.d) && isDate(v.w),
   item: v => ['bil', 'elaun'].includes(v.k) && isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && (v.to === undefined || isDate(v.to)) && (v.s === undefined || isText(v.s, 80)) && isKe(v.ke),
   x: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && isKe(v.ke),
   simpan: v => isText(v.n, 60) && !!v.n && isAmt(v.c) && isDate(v.d) && isDate(v.to) && isText(v.g, 40),

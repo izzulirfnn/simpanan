@@ -89,6 +89,21 @@ function buangMasuk(id) {
   for (const k in C.adds) if (k.startsWith(`masuk-${id}-`)) delete C.adds[k];
 }
 
+/* ---------- Pindah duit antara akaun ---------- */
+// Berapa boleh keluar dari satu akaun. Duit Kunci yang dah ditanda untuk tabung tak dikira.
+const ada = (akaun, t) => Math.max(0, akaun === 'kunci' ? freeKunci(t) : balances(t)[akaun]);
+const pindahan = (dari, ke, c, t) => ({ t: 'pindah', dari, ke, c, d: t, w: ((ke === 'belanja' ? mingguTambah(t) : weekOf(t)) || weekOf(t)).d, at: Date.now() });
+function pindah(dari, ke, c, t) {
+  const id = uid();
+  C.ubah['pindah:' + id] = pindahan(dari, ke, c, t);
+  return id;
+}
+const buangPindah = id => { delete C.ubah['pindah:' + id]; };
+// Duit yang masuk Belanja (b, minggu d) mungkin dah dipindah lagi. Membuang yang asal akan mencipta duit yang tak wujud.
+// Kalau tiada pindahan keluar, ia boleh dibuang walaupun dah dibelanja: minggu itu memang terlebih.
+const bajetCukup = (d, b) => { const w = PLAN.weeks.find(w => w.d === d); return !w || !Object.values(C.ubah).some(v => v.t === 'pindah' && v.dari === 'belanja' && v.w === d) || w.b - b >= (S.weeks[d] || 0); };
+const bolehBuang = id => { const v = C.ubah['pindah:' + id]; return v.ke !== 'belanja' || bajetCukup(v.w, v.c); };
+
 /* ---------- Sambung plan ---------- */
 // Bil dan duit masuk bulanan yang dah ada dalam plan, untuk disahkan sebelum plan disambung.
 function monthly(u) {
